@@ -1,0 +1,375 @@
+{
+  "objective": "Play Chrome Dino and reach 300 points.",
+  "target": 300,
+  "limits": {
+    "attempts": 5,
+    "seconds": 90,
+    "actions": 120
+  },
+  "strategy": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "arcs": [
+    {
+      "flight": 590,
+      "apex": 294,
+      "lift": 89,
+      "speed": 0
+    },
+    {
+      "flight": 595,
+      "apex": 295,
+      "lift": 89,
+      "speed": 0.35
+    },
+    {
+      "flight": 598,
+      "apex": 290,
+      "lift": 90,
+      "speed": 0.37
+    },
+    {
+      "flight": 538,
+      "apex": 227,
+      "lift": 86,
+      "speed": 0.37
+    },
+    {
+      "flight": 626,
+      "apex": 285,
+      "lift": 90,
+      "speed": 0.353
+    },
+    {
+      "flight": 630,
+      "apex": 274,
+      "lift": 95,
+      "speed": 0.403
+    },
+    {
+      "flight": 576,
+      "apex": 283,
+      "lift": 90,
+      "speed": 0.405
+    },
+    {
+      "flight": 625,
+      "apex": 300,
+      "lift": 90,
+      "speed": 0.447
+    },
+    {
+      "flight": 615,
+      "apex": 298,
+      "lift": 90,
+      "speed": 0.413
+    },
+    {
+      "flight": 594,
+      "apex": 298,
+      "lift": 90,
+      "speed": 0.441
+    },
+    {
+      "flight": 581,
+      "apex": 287,
+      "lift": 91,
+      "speed": 0.404
+    },
+    {
+      "flight": 610,
+      "apex": 284,
+      "lift": 91,
+      "speed": 0.416
+    },
+    {
+      "flight": 592,
+      "apex": 296,
+      "lift": 90,
+      "speed": 0.482
+    },
+    {
+      "flight": 615,
+      "apex": 300,
+      "lift": 92,
+      "speed": 0.506
+    },
+    {
+      "flight": 599,
+      "apex": 293,
+      "lift": 92,
+      "speed": 0.5
+    },
+    {
+      "flight": 585,
+      "apex": 292,
+      "lift": 92,
+      "speed": 0.521
+    },
+    {
+      "flight": 627,
+      "apex": 298,
+      "lift": 93,
+      "speed": 0.511
+    },
+    {
+      "flight": 604,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.492
+    }
+  ],
+  "build": {
+    "packages/agent-player/dist/coach/leap.js": "c024a08736cc87ac36b359b8cabd3c160da5c82c5a8a69e9f63b8c6972a83c90",
+    "packages/agent-player/dist/coach/instructions.js": "b41bc846b9dcf0848772280bdaa971a4c3141143b21086ce3b7162180141e687",
+    "games/chrome-dino/dist/index.js": "11428328aa3c2243208e10e353354070147b029f1c3cec53786762a31eb7ee7e",
+    "games/chrome-dino/dist/score.js": "269d862f1122537904d7ff8f497de4a1f8743134e776100401922510b1f1998e",
+    "packages/environment-playwright/dist/visual-session.js": "ebcb30750f30bcbf6f7df46eddd49b07d65c82b514469c935a6fb930ad3c560b",
+    "apps/bot-gui/dist/coach-attempt.js": "691d5e87d5b1b1dcfc3142ed8413df54b8b3d17d2d8bb4628029ba86209ee4f5",
+    "apps/bot-gui/dist/coach-memory.js": "ab9c8f19567605fea219fc0bc58f39d75bdf0aab842a53b214d836652afe98f5",
+    "scripts/coach-validate.mjs": "f3e7d8a15446655485e8c40168de8be7b3b0c8bd00691431d682574794884db8",
+    "scripts/coach-resources.mjs": "8ba4cd845a9ef0c6527d49fb76061c969df6de02fb3f276ba5dd237c792e5060"
+  },
+  "node": "v22.23.1",
+  "startedAt": "2026-12-27T16:16:10.410Z",
+  "runs": [
+    {
+      "number": 1,
+      "outcome": "goal",
+      "score": 300,
+      "id": "3d542dee-63d4-4d8d-ab15-7e04624a519b",
+      "reason": "Two visible counter readings confirmed at least 300 points.",
+      "seconds": 29.28,
+      "actions": 21,
+      "metrics": {
+        "frames": 1610,
+        "hz": 59.65,
+        "observationP95Ms": 11.94,
+        "perceptionP95Ms": 3.93,
+        "decisionP95Ms": 0.08,
+        "dispatchP95Ms": 3.11,
+        "observationToActionP95Ms": 29.65,
+        "intervalP95Ms": 29.11,
+        "stale": 3,
+        "replaced": 0,
+        "missedWindows": 0,
+        "playerLost": 0,
+        "startupInputMs": 884,
+        "nodeCpuPercent": 46.31,
+        "nodePeakMiB": 112.14
+      },
+      "resources": {
+        "browserCpuSeconds": 23.714179,
+        "gpuProcessCpuSeconds": 7.627577,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "609d8dbec89e136db429017c9a16c37541e7cd2d9dcccd079ccfc346032fb784",
+        "threshold.png": "24ff5da36b9b9e4a7c13e4f756775f866d9ce8a0852412423ced861b67d12e87",
+        "end.png": "6f15725050d24655b0f7889528904e36a9afb02319887e9df2998bc0f79aaaca"
+      },
+      "counters": {
+        "sampledPids": 6,
+        "memorySamples": 26,
+        "peakWorkingSetMiB": 447.6,
+        "gpuSamples": 25,
+        "meanBusiestEnginePct": 12.85,
+        "peakBusiestEnginePct": 13.44,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 2,
+      "outcome": "goal",
+      "score": 300,
+      "id": "59ec2e7f-133b-489c-842e-a9a6dcef0496",
+      "reason": "Two visible counter readings confirmed at least 300 points.",
+      "seconds": 29.11,
+      "actions": 21,
+      "metrics": {
+        "frames": 1611,
+        "hz": 59.68,
+        "observationP95Ms": 16.24,
+        "perceptionP95Ms": 4.25,
+        "decisionP95Ms": 0.08,
+        "dispatchP95Ms": 4.21,
+        "observationToActionP95Ms": 17.93,
+        "intervalP95Ms": 28.96,
+        "stale": 4,
+        "replaced": 1,
+        "missedWindows": 0,
+        "playerLost": 0,
+        "startupInputMs": 190,
+        "nodeCpuPercent": 54.87,
+        "nodePeakMiB": 118.18
+      },
+      "resources": {
+        "browserCpuSeconds": 25.630269,
+        "gpuProcessCpuSeconds": 8.014761,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "e1ac698b0a0512afcc801e6b174854e0cd7bd90ffea72f2570df7e65e4f37930",
+        "threshold.png": "182c7f2cf73a33f2043ad220ec75793e5e426396e9389f700eabb7a68c0a319d",
+        "end.png": "eeac3ccda8aa50a7a06e03bbe8e55a8b2a8c014ad0560c21393443f791d56c59"
+      },
+      "counters": {
+        "sampledPids": 6,
+        "memorySamples": 25,
+        "peakWorkingSetMiB": 444.16,
+        "gpuSamples": 23,
+        "meanBusiestEnginePct": 12.76,
+        "peakBusiestEnginePct": 13.4,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 3,
+      "outcome": "goal",
+      "score": 300,
+      "id": "b0cd6f86-3d8a-476d-8b83-09acb03df6f3",
+      "reason": "Two visible counter readings confirmed at least 300 points.",
+      "seconds": 28.75,
+      "actions": 21,
+      "metrics": {
+        "frames": 1569,
+        "hz": 58.09,
+        "observationP95Ms": 26.65,
+        "perceptionP95Ms": 4.83,
+        "decisionP95Ms": 0.1,
+        "dispatchP95Ms": 7.75,
+        "observationToActionP95Ms": 38.45,
+        "intervalP95Ms": 29.11,
+        "stale": 11,
+        "replaced": 2,
+        "missedWindows": 0,
+        "playerLost": 0,
+        "startupInputMs": 98,
+        "nodeCpuPercent": 62.4,
+        "nodePeakMiB": 116.99
+      },
+      "resources": {
+        "browserCpuSeconds": 32.435967999999995,
+        "gpuProcessCpuSeconds": 9.97731,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "9b389ae72853edee783572eabd2d4d1ecc6d458bd15391829ffbe9e159280f80",
+        "threshold.png": "dcf1914576061acc2caa085779cb9d266e69f42d630ea7c6dc3c0335b85aef5a",
+        "end.png": "e1738193b2422287c873d723d7e7bcd4ff94f9a38809e09bd3ee33b7e0978339"
+      },
+      "counters": {
+        "sampledPids": 6,
+        "memorySamples": 25,
+        "peakWorkingSetMiB": 446.28,
+        "gpuSamples": 24,
+        "meanBusiestEnginePct": 13.1,
+        "peakBusiestEnginePct": 13.98,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 4,
+      "outcome": "goal",
+      "score": 300,
+      "id": "2dfec8f3-f3fb-4f03-8a1e-fc0d0bc59db2",
+      "reason": "Two visible counter readings confirmed at least 300 points.",
+      "seconds": 28.58,
+      "actions": 21,
+      "metrics": {
+        "frames": 1602,
+        "hz": 59.32,
+        "observationP95Ms": 17.44,
+        "perceptionP95Ms": 3.47,
+        "decisionP95Ms": 0.08,
+        "dispatchP95Ms": 4.7,
+        "observationToActionP95Ms": 9.9,
+        "intervalP95Ms": 29.08,
+        "stale": 6,
+        "replaced": 0,
+        "missedWindows": 0,
+        "playerLost": 0,
+        "startupInputMs": 127,
+        "nodeCpuPercent": 51.94,
+        "nodePeakMiB": 117.36
+      },
+      "resources": {
+        "browserCpuSeconds": 24.769328,
+        "gpuProcessCpuSeconds": 7.896746,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "4325083bd4d1845b5ebabf1652203322fc00194fd0bc53055dc6be1fbf4ab5bf",
+        "threshold.png": "33bf30bcec880ab33081c8549d6879987deaa3e3dfef015b1a0ff6d9577e9026",
+        "end.png": "b021808401110de183bc3b63514cab99c8654793856e52670d8c277dd3d137ed"
+      },
+      "counters": {
+        "sampledPids": 6,
+        "memorySamples": 24,
+        "peakWorkingSetMiB": 444.77,
+        "gpuSamples": 23,
+        "meanBusiestEnginePct": 12.86,
+        "peakBusiestEnginePct": 13.73,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 5,
+      "outcome": "goal",
+      "score": 300,
+      "id": "85d51823-0032-4746-b20a-22723af03a1d",
+      "reason": "Two visible counter readings confirmed at least 300 points.",
+      "seconds": 28.53,
+      "actions": 21,
+      "metrics": {
+        "frames": 1605,
+        "hz": 59.38,
+        "observationP95Ms": 23.03,
+        "perceptionP95Ms": 4.2,
+        "decisionP95Ms": 0.09,
+        "dispatchP95Ms": 4.51,
+        "observationToActionP95Ms": 34.43,
+        "intervalP95Ms": 29.13,
+        "stale": 5,
+        "replaced": 0,
+        "missedWindows": 0,
+        "playerLost": 0,
+        "startupInputMs": 118,
+        "nodeCpuPercent": 58.06,
+        "nodePeakMiB": 117.72
+      },
+      "resources": {
+        "browserCpuSeconds": 27.987632,
+        "gpuProcessCpuSeconds": 8.699268,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "584fb6cea441046080fe3a015e604f1a94dd89193b12fd22f8128e54ecd6252e",
+        "threshold.png": "9a2d2d3a8447bb66649a4126e032359cb166b6cd7bd0aa29bb8ca508f5e749c2",
+        "end.png": "dd2a5f1cc5933623c917970748a0de3f4a33ea93a156cd4dda728724483f7f8d"
+      },
+      "counters": {
+        "sampledPids": 6,
+        "memorySamples": 25,
+        "peakWorkingSetMiB": 446.49,
+        "gpuSamples": 24,
+        "meanBusiestEnginePct": 12.95,
+        "peakBusiestEnginePct": 13.69,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    }
+  ],
+  "wins": 5,
+  "passed": true
+}

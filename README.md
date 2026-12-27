@@ -1,5 +1,15 @@
 # Browser Game Bots
 
+## Play Chrome Dino with the game coach
+
+Use Node 22.13+ and pnpm 10. Install with `pnpm install --frozen-lockfile` and `pnpm exec playwright install chromium`. Start with `pnpm gui` or run `.\scripts\start-coach.ps1` on Windows. The script can use an installed NVM Node 22 for just this session.
+
+Open [Game coach](http://127.0.0.1:5178/), enter “Play this game and reach 300 points” and select **Start bot**. No demonstrations, desktop setup or API keys are needed. Give corrections while watching the live game. **Stop** or F8 on the focused coach page ends play. Closing the tab alone leaves the bounded session running.
+
+Read the [coach guide](docs/coach.md), [gameplay evidence](docs/coach-validation.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
+
+## Existing agents
+
 Production-oriented modular monolith for browser and Windows desktop game automation with two specialized agents:
 
 - `Tester Agent`: QA-oriented execution, evidence capture, issue finding, and report generation.
@@ -124,7 +134,7 @@ Start the local live runner and completed-run replay dashboard:
 pnpm run gui
 ```
 
-Open the printed URL, usually `http://127.0.0.1:5178`. The Live Runner panel can start Cat-and-Dog, Chess.com, or Minesweeper Online with selectable game, browser mode, and bounded run settings. Browser mode defaults to Headless; select Visible to launch a real Playwright-controlled browser window while the bot plays.
+Open **Runs & reports** at `http://127.0.0.1:5178/index.html`. The Live Runner panel can start Cat-and-Dog, Chess.com, or Minesweeper Online with selectable game, browser mode, and bounded run settings. Browser mode defaults to Headless; select Visible to launch a real Playwright-controlled browser window while the bot plays.
 
 Chess.com support is computer-only. The runner navigates to `https://www.chess.com/play/computer`, refuses online/live human matchmaking signals, records board FEN/moves/screenshots, and uses `chess.js` to choose from real legal moves. The current policy is a basic explainable evaluator: it scores legal moves for checkmate, check, captures, material, simple capture safety, opening development, center control, king safety, and promotion. It records the selected move score/reason plus top candidate moves; it does not use Stockfish.
 
