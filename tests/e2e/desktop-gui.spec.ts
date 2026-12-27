@@ -78,12 +78,17 @@ test("recording controls produce an editable saved sequence and arm playback sep
     { kind: "key-up", key: "KeyW", delayBeforeMs: 500 },
     { kind: "release-all", delayBeforeMs: 100 }
   ] });
-  const capture: any = { recording: null, draft: null, draftId: 0, error: null, botArmed: false, armedProfileName: null };
+  const teaching = {
+    phase: "idle", error: null, behaviorId: null, demonstrationId: null, frameCount: 0, evidencePath: null,
+    provider: { configured: false, message: "No provider configured." }
+  };
+  const capture: any = { recording: null, draft: null, draftId: 0, error: null, botArmed: false, armedProfileName: null, teaching };
   const saved: ReturnType<typeof DesktopProfileSchema.parse>[] = [];
   const calls: string[] = []; let starts = 0;
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await page.route("**/api/desktop/**", async route => {
-    const endpoint = new URL(route.request().url()).pathname.replace("/api/desktop/", "");
+    const url = new URL(route.request().url());
+    const endpoint = url.pathname.replace("/api/desktop/", "");
     const post = route.request().method() === "POST";
     const body = post ? route.request().postDataJSON() : null;
     if (post) calls.push(endpoint);
@@ -93,8 +98,12 @@ test("recording controls produce an editable saved sequence and arm playback sep
       return route.fulfill({ json: { profiles: saved } });
     }
     if (endpoint === "recording/settings") return route.fulfill({ json: keys });
+    if (endpoint === "teaching/behaviors" && !post) return route.fulfill({ json: { behaviors: [], teaching } });
     if (endpoint === "state") return route.fulfill({ json: { run: null } });
-    if (endpoint === "recording/state") return route.fulfill({ json: capture });
+    if (endpoint === "recording/state") {
+      const known = url.searchParams.get("knownDraft") === String(capture.draftId);
+      return route.fulfill({ json: { ...capture, draft: known ? null : capture.draft } });
+    }
     if (endpoint === "recording/start") {
       expect(body).toMatchObject({ target, startMethod: "delay", delayMs: 3000 });
       capture.recording = { status: "countdown", elapsedMs: 0, countdownMs: 3000, eventCount: 0, target, reason: "Countdown" };
@@ -115,12 +124,14 @@ test("recording controls produce an editable saved sequence and arm playback sep
   });
   await page.goto(base + "/desktop.html");
   await page.getByRole("button", { name: "Refresh windows" }).click();
+  await expect(page.locator("#target")).toHaveValue(target.handle);
   await page.getByRole("button", { name: "Start Recording", exact: true }).click();
   await expect(page.locator("#record-status")).toContainText("Recording starts in 3");
   await expect(page.locator("#start")).toBeDisabled();
   await page.getByRole("button", { name: "Discard Recording" }).click();
   await expect(page.locator("#record-start")).toBeEnabled();
   await page.getByRole("button", { name: "Start Recording", exact: true }).click();
+  await expect(page.locator("#record-status")).toContainText("Recording starts in 3");
   capture.recording = { ...capture.recording, status: "recording", eventCount: 4, elapsedMs: 1400 };
   await expect(page.locator("#activity")).toContainText("you control the target");
   await page.getByRole("button", { name: "Pause Recording", exact: true }).click();
