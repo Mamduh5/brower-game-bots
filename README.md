@@ -1,12 +1,14 @@
 # Browser Game Bots
 
-## Play Chrome Dino with the game coach
+## Teach a game through the coach
 
-Use Node 22.13+ and pnpm 10. Install with `pnpm install --frozen-lockfile` and `pnpm exec playwright install chromium`. Start with `pnpm gui` or run `.\scripts\start-coach.ps1` on Windows. The script can use an installed NVM Node 22 for just this session.
+On the configured Windows machine, open a game that permits automation. Double-click **[Start Game Coach.cmd](Start%20Game%20Coach.cmd)** and keep its console open. In [Game coach](http://127.0.0.1:5178/), choose **Change game**, select the game window and choose **Use this window**. Confirm permission, enter “Learn the controls” and select **Start bot**. For built-in Chrome Dino, enter a score objective directly.
 
-Open [Game coach](http://127.0.0.1:5178/), enter “Play this game and reach 300 points” and select **Start bot**. No demonstrations, desktop setup or API keys are needed. Give corrections while watching the live game. **Stop** or F8 on the focused coach page ends play. Closing the tab alone leaves the bounded session running.
+Switch back to the coach to pause desktop input, give a correction such as “Hold keys longer” and resume. Press **F8** for an emergency stop during desktop play. For Dino, use **Stop** or F8 on the coach page. Closing the page alone can leave a session running. [Windows instructions and limitations](docs/window-coach.md) cover permission, saved learning, supported English and the planned user-operated Roblox experiment.
 
-Read the [coach guide](docs/coach.md), [300-point validation](docs/coach-validation.md), [1,000-point results and failures](docs/coach-1000.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
+For a fresh checkout use Node 22.13+ and pnpm 10, then `pnpm install --frozen-lockfile`. Dino also needs `pnpm exec playwright install chromium`. The Windows launcher builds the GUI and sets up a missing native helper. For command-line startup use `.\scripts\start-coach.ps1` or `pnpm gui` after `pnpm desktop:setup` on Windows.
+
+Read the [milestone results and all Dino scores](docs/coach-milestone.md), [Dino guide](docs/coach.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
 
 ## Existing agents
 

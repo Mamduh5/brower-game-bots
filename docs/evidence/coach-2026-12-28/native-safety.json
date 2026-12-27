@@ -1,0 +1,24 @@
+{
+  "results": [
+    "Visible capture, left/right/middle, keys/chord, overlapping input, relative movement, drag, wheel",
+    "Cancellation releases actual OS key/button state",
+    "Unexpected foreground-window change releases input",
+    "Window movement disarms and releases input",
+    "Stale geometry rejected",
+    "Resize disarms and releases input",
+    "Target minimize/loss releases input",
+    "Global F8 disarms and releases input",
+    "Closing helper releases actual OS state",
+    "Independent native cleanup: crash",
+    "Independent native cleanup: stall",
+    "Independent native cleanup: hold-limit",
+    "Independent native cleanup: deadline",
+    "Real GUI HTTP launch, preview, nine-action native profile, screenshots, completed JSON report"
+  ],
+  "roblox": "Not tested",
+  "limitations": [
+    "One monitor/DPI environment",
+    "Horizontal scroll not asserted",
+    "Game camera acceptance unverified"
+  ]
+}

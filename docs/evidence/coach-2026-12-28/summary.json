@@ -1,0 +1,324 @@
+{
+  "objective": "Move the blue player to the green target",
+  "correction": "Use the arrow keys instead",
+  "report": [
+    {
+      "run": 1,
+      "objective": "Move the blue player to the green target",
+      "actions": 3,
+      "before": {
+        "player": [
+          0.2,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.20625
+      },
+      "after": {
+        "player": [
+          0.35,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.05625000000000002
+      },
+      "events": [
+        "ready",
+        "down D",
+        "up D",
+        "down D",
+        "up D",
+        "down D",
+        "up D",
+        "released"
+      ],
+      "phase": "complete",
+      "progress": "Verified blue beside green in two observations",
+      "knowledge": [
+        {
+          "id": "effect-KeyD",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "D · visible response in 3/3 recent probes · motion right"
+        }
+      ],
+      "restarted": false
+    },
+    {
+      "run": 2,
+      "objective": "Move the blue player to the green target",
+      "actions": 3,
+      "before": {
+        "player": [
+          0.2,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.20625
+      },
+      "after": {
+        "player": [
+          0.35,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.05625000000000002
+      },
+      "events": [
+        "ready",
+        "down Right",
+        "up Right",
+        "down Right",
+        "up Right",
+        "down Right",
+        "up Right",
+        "released"
+      ],
+      "phase": "complete",
+      "progress": "Verified blue beside green in two observations",
+      "knowledge": [
+        {
+          "id": "f946acf5-df94-461a-aa2b-2fc549cc2304",
+          "source": "user",
+          "status": "instruction",
+          "detail": "Use the arrow keys instead → Movement probes use arrow keys"
+        },
+        {
+          "id": "effect-KeyD",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "D · visible response in 3/3 recent probes · motion right"
+        },
+        {
+          "id": "effect-ArrowRight",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "Arrow Right · visible response in 3/3 recent probes · motion right"
+        }
+      ],
+      "restarted": true
+    },
+    {
+      "run": 3,
+      "objective": "Learn the controls",
+      "actions": 4,
+      "before": {
+        "player": [
+          0.2,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.20625
+      },
+      "after": {
+        "player": [
+          0.2,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.20625
+      },
+      "events": [
+        "ready",
+        "down D",
+        "up D",
+        "released",
+        "down D",
+        "up D",
+        "down A",
+        "up A",
+        "down A",
+        "up A",
+        "released"
+      ],
+      "phase": "complete",
+      "progress": "Repeated visual motion after D, A",
+      "knowledge": [
+        {
+          "id": "1dd12f43-86e1-41ac-a916-7b7e91b45867",
+          "source": "user",
+          "status": "instruction",
+          "detail": "Hold keys longer → Hold controls for about 233 ms"
+        },
+        {
+          "id": "effect-KeyD",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "D · visible response in 2/2 recent probes · motion left"
+        },
+        {
+          "id": "effect-KeyA",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "A · visible response in 2/2 recent probes · motion right"
+        },
+        {
+          "id": "inference",
+          "source": "inference",
+          "status": "candidate",
+          "mutable": false,
+          "detail": "The blue object moved in opposite directions with different controls. I can try using it as the player. Correct its color if needed."
+        }
+      ],
+      "restarted": false,
+      "pause": {
+        "events": [
+          "ready",
+          "down D",
+          "up D",
+          "released"
+        ],
+        "position": {
+          "player": [
+            0.15,
+            0.55
+          ],
+          "target": [
+            0.40625,
+            0.55
+          ],
+          "distance": 0.25625
+        },
+        "actions": 1,
+        "instruction": "Hold keys longer",
+        "priorMs": 155,
+        "updatedMs": 233
+      },
+      "effects": [
+        {
+          "key": "KeyD",
+          "duration": 155,
+          "dx": -0.05000000000000002,
+          "dy": 0,
+          "response": true,
+          "tracked": "blue",
+          "change": 0.006805555555555555
+        },
+        {
+          "key": "KeyD",
+          "duration": 233,
+          "dx": -0.04999999999999999,
+          "dy": 0,
+          "response": true,
+          "tracked": "blue",
+          "change": 0.006805555555555555
+        },
+        {
+          "key": "KeyA",
+          "duration": 233,
+          "dx": 0.04999999999999999,
+          "dy": 0,
+          "response": true,
+          "tracked": "blue",
+          "change": 0.006805555555555555
+        },
+        {
+          "key": "KeyA",
+          "duration": 233,
+          "dx": 0.05000000000000002,
+          "dy": 0,
+          "response": true,
+          "tracked": "blue",
+          "change": 0.006805555555555555
+        }
+      ],
+      "localOnly": true,
+      "retry": {
+        "events": [
+          "down D",
+          "up D",
+          "released"
+        ],
+        "stop": "Focused dashboard F8",
+        "phase": "stopped"
+      },
+      "switchedTo": "dino"
+    },
+    {
+      "run": 4,
+      "objective": "Reach the green target",
+      "actions": 3,
+      "before": {
+        "player": [
+          0.2,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.20625
+      },
+      "after": {
+        "player": [
+          0.35,
+          0.55
+        ],
+        "target": [
+          0.40625,
+          0.55
+        ],
+        "distance": 0.05625000000000002
+      },
+      "events": [
+        "ready",
+        "down A",
+        "up A",
+        "down A",
+        "up A",
+        "down A",
+        "up A",
+        "released"
+      ],
+      "phase": "complete",
+      "progress": "Verified blue beside green in two observations",
+      "knowledge": [
+        {
+          "id": "1dd12f43-86e1-41ac-a916-7b7e91b45867",
+          "source": "user",
+          "status": "instruction",
+          "detail": "Hold keys longer → Hold controls for about 233 ms"
+        },
+        {
+          "id": "effect-KeyD",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "D · visible response in 2/2 recent probes · motion left"
+        },
+        {
+          "id": "effect-KeyA",
+          "source": "observation",
+          "status": "repeated motion",
+          "detail": "A · visible response in 5/5 recent probes · motion right"
+        },
+        {
+          "id": "inference",
+          "source": "inference",
+          "status": "candidate",
+          "mutable": false,
+          "detail": "The blue object moved in opposite directions with different controls. I can try using it as the player. Correct its color if needed."
+        }
+      ],
+      "restarted": true,
+      "inferred": "Blue player and reversed horizontal controls from previous discovery"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ Run `pnpm gui` from the repository root. On a Windows machine with an older defa
 
 ## Using the coach
 
-Chrome Dino is the only game enabled here. Enter “Play this game and reach a score of 300” and choose **Start bot**. Watch the live preview and send corrections under **Coach the bot**. The browser runs at normal speed. The preview refreshes more slowly than the controller. Score confirmation lags by at least one credible observation and can hold during a milestone flash.
+For a separate Windows game, see [learning from a selected window](window-coach.md). For the built-in Chrome Dino session, enter “Play this game and reach a score of 300” and choose **Start bot**. Watch the live preview and send corrections under **Coach the bot**. The browser runs at normal speed. The preview refreshes more slowly than the controller. Score confirmation lags by at least one credible observation and can hold during a milestone flash.
 
 The local English interpreter maps familiar phrasing to a bounded vocabulary. Unknown requests outside that vocabulary can require rephrasing. It cannot reason over arbitrary instructions or teach itself a new action primitive.
 
@@ -51,4 +51,4 @@ Enter “Reach 1,000 points” to play with the current book. The coach measures
 
 For five independent games, run `pnpm coach:validate --target=1000`. Add `--no-counters` to skip the optional Windows working set and GPU sampler. Both modes keep the coach's own timings and start each game with the same snapshot of local learning. The validator leaves that book unchanged. A clean checkout starts without local experience. After building, `node scripts/coach-check.mjs` verifies the archived results including failed attempts.
 
-See the [300-point validation](coach-validation.md) and [1,000-point results](coach-1000.md).
+See the [300-point validation](coach-validation.md), [1,000-point results](coach-1000.md) and [1,300-point milestone](coach-milestone.md).

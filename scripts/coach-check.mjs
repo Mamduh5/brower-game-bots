@@ -66,8 +66,15 @@ assert.deepEqual(milestone.initial, learned.strategy);
 assert.deepEqual(milestone.strategy, learned.strategy);
 for (const step of milestone.trace) if (step.launch) assert.deepEqual(step.strategy, learned.strategy);
 console.log("Verified 1,300 from the same strategy and 79 prior observations");
-const ids = new Set([previous.id, learned.id, milestone.id]);
-assert.equal(ids.size, 3);
+const windows = name => readFile(new URL("../coach-2026-12-28/" + name, evidence));
+const reload = name => windows("reload/" + name);
+const replay = JSON.parse((await reload("attempt.json")).toString("utf8"));
+await checkGoal(replay, 100, reload);
+assert.equal(replay.priorArcs, 100);
+assert.deepEqual(replay.initial, milestone.strategy);
+console.log("Verified post-restart 100-point control run from 100 saved observations");
+const ids = new Set([previous.id, learned.id, milestone.id, replay.id]);
+assert.equal(ids.size, 4);
 for (const [batch, target] of [
   ["initial", 300],
   ["final", 300],
@@ -118,3 +125,47 @@ for (const [batch, target] of [
   assert.equal(summary.passed, wins >= 3);
   console.log(batch, wins, "verified goals in", summary.runs.length, "attempts");
 }
+
+// Check the fixture's images directly, independently of the movement model.
+async function measure(name, reading) {
+  const { data, width, height } = PNG.sync.read(await windows(name));
+  for (const role of ["target", "player"]) {
+    let count = 0, x = 0, y = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = data.subarray(i, i + 3);
+      if (!(role === "player" ? r < 80 && g > 90 && b > 200 : r < 100 && g > 150 && b < 100)) continue;
+      count++;
+      x += i / 4 % width + .5;
+      y += Math.floor(i / 4 / width) + .5;
+    }
+    assert(count > 20);
+    assert.deepEqual([x / count / width, y / count / height], reading[role]);
+  }
+  assert.equal(Math.hypot(...reading.target.map((v, i) => v - reading.player[i])), reading.distance);
+}
+const { report } = JSON.parse((await windows("summary.json")).toString("utf8"));
+assert.equal(report.length, 4);
+for (const [i, run] of report.entries()) {
+  assert.equal(run.run, i + 1);
+  assert.equal(run.phase, "complete");
+  await measure("before-" + run.run + ".png", run.before);
+  await measure("after-" + run.run + ".png", run.after);
+  assert.equal(run.events.at(-1), "released");
+  const pressed = run.events.filter(e => e.startsWith("down "));
+  assert.deepEqual(run.events.filter(e => e.startsWith("up ")), pressed.map(e => e.replace("down ", "up ")));
+  if (i === 2) {
+    await measure("paused-3.png", run.pause.position);
+    assert(run.pause.position.player[0] < run.before.player[0]);
+    assert(run.pause.updatedMs > run.pause.priorMs);
+    assert(run.effects.some(e => e.duration === run.pause.updatedMs));
+    assert(run.effects.every(e => e.tracked === "blue" && (e.key === "KeyD" ? e.dx < 0 : e.key === "KeyA" && e.dx > 0)));
+    assert.equal(run.retry.phase, "stopped");
+    assert.equal(run.retry.events.at(-1), "released");
+    assert.equal(run.switchedTo, "dino");
+  } else {
+    assert(run.after.distance < .075 && run.before.distance > .19);
+    assert.deepEqual(pressed, Array(3).fill(["down D", "down Right", "", "down A"][i]));
+    if (i > 0) assert(run.restarted);
+  }
+}
+console.log("Verified four native fixture records, including reversed controls and input release");
