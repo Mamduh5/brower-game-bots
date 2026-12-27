@@ -160,9 +160,9 @@ export class LeapLearner {
         this.misses++;
       }
       if (this.holding && (!this.trial || (this.trial.airborne && !this.rising))) return this.release();
-      if (this.misses >= 2) return { kind: "lost", reason: "Two inputs without a verified takeoff and landing" };
       if (this.trial) return { kind: "wait", reason: this.trial.airborne ? "Measuring flight" : "Checking takeoff" };
     }
+    if (this.misses >= 2) return { kind: "lost", reason: "Two inputs without a verified takeoff and landing" };
     if (lift > 2) return { kind: "wait", reason: "Waiting for visible landing" };
     const obs = objects[0];
     const model = this.model;

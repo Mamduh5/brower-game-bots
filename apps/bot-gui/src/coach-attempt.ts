@@ -36,6 +36,7 @@ class PerformanceLog {
   reaction: number[] = [];
   intervals: number[] = [];
   stale = 0;
+  lowContrast = 0;
   missed = 0;
   startupInput = 0;
   peakRss = 0;
@@ -52,7 +53,7 @@ class PerformanceLog {
       observationP95Ms: p95(this.observation), perceptionP95Ms: p95(this.perception),
       decisionP95Ms: p95(this.decision), dispatchP95Ms: p95(this.dispatch),
       observationToActionP95Ms: p95(this.reaction), intervalP95Ms: p95(this.intervals),
-      stale: this.stale, replaced: session.dropped, missedWindows: this.missed, playerLost: lost,
+      stale: this.stale, replaced: session.dropped, missedWindows: this.missed, playerLost: lost, lowContrastFrames: this.lowContrast,
       startupInputMs: this.startupInput,
       nodeCpuPercent: ms((usage.user + usage.system) / (10 * elapsed)), nodePeakMiB: ms(this.peakRss / 1048576)
     };
@@ -112,6 +113,10 @@ export async function runAttempt(root: string, controls: Controls) {
       }
       const read = performance.now();
       const scene = vision.observe(f.png, strategy.small);
+      if (scene.contrast < 128) {
+        watch.lowContrast++;
+        if (!images.has("transition") && scene.contrast < 85) images.set("transition", f.png);
+      }
       const elapsed = f.captured - origin;
       const trusted = tracker.update(scene.score, elapsed);
       if (scene.score !== null && scene.score >= controls.target()) {

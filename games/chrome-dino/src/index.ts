@@ -38,6 +38,16 @@ export class DinoVision {
     const data = this.decode(frame);
     const background = data[0]!;
     const hud = readHud(data);
+    // During a palette change even solid objects briefly have low contrast.
+    // Estimate current foreground strength from the player band. Never lower
+    // the HUD threshold or predict points during an unreadable transition.
+    let contrast = 0;
+    for (let y = 24; y <= 162; y += 2) {
+      for (let x = 120; x < 195; x += 2) {
+        contrast = Math.max(contrast, Math.abs(data[(800 * y + x) * 4]! - background));
+      }
+    }
+    const cutoff = Math.max(6, Math.min(128, contrast * 0.75));
     // Segment solid silhouettes above the ground line. Thin landscape pixels,
     // the pale clouds and the counter occupy different intensity/height bands.
     function boxes(left: number, right: number, top: number, join: number) {
@@ -50,7 +60,7 @@ export class DinoVision {
       }
       for (let x = left; x < right; x++) {
         for (let y = top; y <= 162; y++) {
-          if (Math.abs(data[(y * 800 + x) * 4]! - background) <= 128) continue;
+          if (Math.abs(data[(y * 800 + x) * 4]! - background) <= cutoff) continue;
           if (x - end > join) {
             flush();
             start = x; high = y; low = y;
@@ -65,6 +75,6 @@ export class DinoVision {
     }
     const player = boxes(120, 195, 24, 3).find(p => p.width >= 28 && p.height >= 25);
     const objects = boxes(195, 678, 112, 6).map(b => ({ ...b, height: 173 - b.y }));
-    return { ...hud, player, objects };
+    return { ...hud, player, objects, contrast };
   }
 }
