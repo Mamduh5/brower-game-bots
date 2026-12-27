@@ -73,6 +73,10 @@ export async function runAttempt(root: string, controls: Controls) {
   const trace: { at: number; score: number | null; type: string; launch?: Launch; strategy?: Strategy; ageMs?: number; dispatchMs?: number; flightWithoutMemoryMs?: number | null }[] = [];
   const counter: { at: number; raw: number }[] = [];
   const images = new Map<string, Buffer>();
+  // Keep a bounded history around a miss, including observations where no
+  // input was sent. A jump-only log cannot explain a late or absent action.
+  const recent: { at: number; age: number; y: number | null; x: number | null; width: number | null;
+    next: number | null; speed: number; decision: string; png: Buffer }[] = [];
   const begin = performance.now();
   const timer = AbortSignal.timeout(limits.seconds * 1000);
   const signal = AbortSignal.any([timer, controls.signal]);
@@ -156,6 +160,10 @@ export async function runAttempt(root: string, controls: Controls) {
       const allowance = strategy.latency ? Math.max(dispatch, lateInput) : dispatch;
       const choice = learner.decide(scene, f.captured, Date.now() - f.captured, Math.min(allowance, 50), interval, strategy);
       watch.decision.push(performance.now() - before);
+      recent.push({ at: ms(elapsed), age: ms(Date.now() - f.captured), y: scene.player?.y ?? null,
+        x: scene.objects[0]?.x ?? null, width: scene.objects[0]?.width ?? null, next: scene.objects[1]?.x ?? null,
+        speed: Math.round(1000 * learner.lastSpeed), decision: choice.kind === "jump" ? "jump" : choice.reason, png: f.png });
+      if (recent.length > 90) recent.shift();
       if (arcCount < learner.learned.length) {
         const arc = learner.learned[arcCount++]!;
         if (arcCount === 1) event("Space lifted the player " + arc.lift + " px. Landing after " + arc.flight + " ms.");
@@ -215,12 +223,15 @@ export async function runAttempt(root: string, controls: Controls) {
   }
   metrics = watch.summary(session, learner?.lostFrames ?? 0);
   const end = images.get("end");
+  const failure = outcome === "collision" || outcome === "uncertain";
+  if (failure) for (const frame of recent.filter((_, i) => i % 6 === 0)) images.set("before-" + frame.at, frame.png);
   if (end) controls.preview(end, score, reason, metrics);
   const summary = { id, score, outcome, reason, actions, seconds: ms((performance.now() - begin) / 1000), metrics };
   const report = {
     ...summary, startedAt, browser: session.version, resources, initialTarget, target: controls.target(), limits,
     initial, strategy: controls.strategy(), priorArcs: arcs.length, learned: learner?.learned ?? [],
-    cleared: learner?.cleared.length ?? 0, candidate, counter, trace
+    cleared: learner?.cleared.length ?? 0, candidate, counter, trace,
+    ...(failure ? { beforeFailure: recent.map(({ png, ...sample }) => sample) } : {})
   };
   const directory = path.join(root, "data", "coach", "evidence", id);
   await mkdir(directory, { recursive: true });

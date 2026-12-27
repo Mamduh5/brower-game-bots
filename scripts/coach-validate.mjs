@@ -11,7 +11,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const destination = path.join(root, "data", "coach", "validation", randomUUID());
 const memory = new CoachMemory(root);
 if (memory.problem) throw Error(memory.problem);
-const objective = "Play Chrome Dino and reach 300 points.";
+const argument = process.argv[2] ?? "--target=300";
+if (!/^--target=[1-9]\d{0,4}$/.test(argument) || process.argv.length > 3) {
+  throw Error("Usage: pnpm coach:validate [--target=1000]");
+}
+const objective = "Play Chrome Dino and reach " + argument.slice("--target=".length) + " points.";
 const { target } = interpret(objective);
 const limits = Limits.parse({ attempts: 5 });
 const strategy = Object.freeze(memory.strategy);
