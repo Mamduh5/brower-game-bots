@@ -15,3 +15,6 @@ export * from "./local/policy.js";
 export * from "./macro/vision.js";
 export * from "./coach/instructions.js";
 export * from "./coach/leap.js";
+export { see, compareScenes, findMark, type Color, type Mark, type Scene as VisualScene } from "./coach/scene.js";
+export * from "./coach/window-language.js";
+export * from "./coach/window-study.js";
