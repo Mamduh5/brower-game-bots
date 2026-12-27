@@ -153,6 +153,12 @@ export async function runAttempt(root: string, controls: Controls) {
         candidate = analysis.candidate; reason = analysis.reason;
         break;
       }
+      // A changing palette can hide the banner on the confirmation frame.
+      // Stay in read-only capture mode until it returns or the deadline passes.
+      if (overAt && Date.now() - overAt < 1000) {
+        await delay(100, undefined, { signal });
+        continue;
+      }
       if (overAt || Date.now() - changed > 5500) {
         reason = overAt ? "Game over could not be confirmed" : "Score missing or unchanged for 5.5 s. Check the browser version and rendering.";
         break;

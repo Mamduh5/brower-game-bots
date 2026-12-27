@@ -47,6 +47,12 @@ export class VisualSession {
       if (!(error instanceof Error && error.message.includes("ERR_INTERNET_DISCONNECTED"))) throw error;
     }
     await page.waitForTimeout(350);
+    // The offline document can commit after goto reports its network error.
+    // Wait only on the initial blank page, without arming any input.
+    for (let i = 0; i < 20 && page.url() === "about:blank"; i++) {
+      signal.throwIfAborted();
+      await page.waitForTimeout(100);
+    }
     signal.throwIfAborted();
     if (!["chrome-error://chromewebdata/", this.target.url].includes(page.url())) throw Error("Unexpected game target");
     const invalidate = () => { this.invalid = true; this.wake?.(); };

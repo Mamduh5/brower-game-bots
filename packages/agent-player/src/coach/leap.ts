@@ -27,16 +27,35 @@ function median(values: number[]) {
 class Approach {
   points: { x: number; t: number }[] = [];
   private estimates: number[] = [];
+  private missing = false;
+  private speed = 0;
 
   observe(object: Box | undefined, now: number, short: boolean, reference: number) {
-    const last = this.points.at(-1);
-    if (!object || (last && (object.x > last.x + 2 || now - last.t > 300))) {
-      this.points = [];
-      this.estimates = [];
+    if (!object) {
+      this.missing = true;
+      return 0;
     }
-    if (!object) return 0;
+    const last = this.points.at(-1);
+    if (last) {
+      const dt = now - last.t;
+      const moved = last.x - object.x;
+      const expected = this.speed * dt;
+      // Across a dropout require a new sighting consistent with the old
+      // trajectory. A prediction by itself never authorizes a crossing.
+      const matched = dt <= 400 && moved > 0 && expected > 0 &&
+        Math.abs(moved - expected) <= Math.max(8, expected * 0.25);
+      if (moved < -2 || ((this.missing || dt > 100) && !matched)) {
+        this.points = [];
+        this.estimates = [];
+        this.speed = 0;
+      }
+    }
+    this.missing = false;
     this.points.push({ x: object.x, t: now });
-    this.points = this.points.filter(p => now - p.t <= (short ? 185 : 350));
+    // Retain one corroborated pre-gap point until there are at least 65 ms
+    // of newer observations to fit. Then return to the normal rolling window.
+    while (this.points.length > 1 && now - this.points[0]!.t > (short ? 185 : 350) &&
+        now - this.points[1]!.t >= 65) this.points.shift();
     const first = this.points[0]!;
     if (now - first.t < 65 || first.x - object.x < 4) return 0;
     // Least squares over timestamped positions suppresses duplicate render ticks.
@@ -55,9 +74,9 @@ class Approach {
     this.estimates.push(speed);
     if (this.estimates.length > 9) this.estimates.shift();
     const trend = median(this.estimates);
-    if (!reference) return trend;
     const filtered = median([speed, trend, reference]);
-    return Math.max(reference * .78, Math.min(reference * 1.22, filtered));
+    this.speed = reference ? Math.max(reference * .78, Math.min(reference * 1.22, filtered)) : trend;
+    return this.speed;
   }
 }
 
@@ -141,6 +160,8 @@ export class LeapLearner {
   private probes = 0;
   private peakSpeed = 0;
   private crossingSpeed = 0;
+  private previousSample: number | undefined;
+  private sampleOverrun = 0;
   private lastLift = 0;
   private rising = false;
   lastSpeed = 0;
@@ -159,6 +180,13 @@ export class LeapLearner {
 
   decide(scene: Scene, time: number, age: number, dispatch: number, interval: number, strategy: Strategy): Decision {
     const { player, objects } = scene;
+    if (this.previousSample !== undefined) {
+      const elapsed = time - this.previousSample;
+      // Carry recent frame delays forward briefly. At most one extra sample
+      // of margin, and never consume more than 15% of the clearance window.
+      this.sampleOverrun = Math.max(this.sampleOverrun * Math.exp(-elapsed / 3000), elapsed - interval);
+    }
+    this.previousSample = time;
     const speed = this.motion.observe(objects[0], time, strategy.velocity, this.crossingSpeed);
     if (speed) {
       this.lastSpeed = speed;
@@ -206,6 +234,8 @@ export class LeapLearner {
     const model = this.model;
     if (!model) return { kind: "wait", reason: "No verified flight yet" };
     const launch = planLeap(model, player, obs, objects[1], strategy);
+    const reserve = Math.min(interval, this.sampleOverrun, Math.max(0, launch.latestMs - launch.riseMs) * .15);
+    launch.desiredMs += Math.round(Math.min(reserve, Math.max(0, launch.latestMs - launch.desiredMs)));
     launch.observations = this.motion.points.length;
     this.lastPlan = launch;
     // Compensate only measured costs. A decision which will miss the window

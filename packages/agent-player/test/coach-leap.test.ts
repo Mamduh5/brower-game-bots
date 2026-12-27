@@ -90,6 +90,37 @@ describe("visual action learning", () => {
     expect(learner.lastPlan!.pxPerSecond).toBeLessThan(600);
   });
 
+  it("reacquires a consistent approach after dropped frames without jumping blind", () => {
+    const track = () => {
+      const learner = new LeapLearner(player.y, [model]);
+      const tick = (t: number, x?: number) =>
+        learner.decide({ player, objects: x === undefined ? [] : [{ ...obstacle, x }] },
+          t, 5, 2, 33, { ...policy, velocity: true });
+      for (const t of [0, 33, 66, 99]) expect(tick(t, 261 - .4 * t).kind).toBe("wait");
+      expect(tick(132).kind).toBe("wait");
+      return tick;
+    };
+    const tick = track();
+    expect(tick(321, 133)).toMatchObject({ kind: "jump", launch: { observations: 2 } });
+    expect(tick(354, 120).kind).toBe("jump");
+    expect(track()(321, 80)).toMatchObject({ kind: "wait", reason: "Estimating approach" });
+    expect(track()(321, 390)).toMatchObject({ kind: "wait", reason: "Estimating approach" });
+    expect(track()(505, 60)).toMatchObject({ kind: "wait", reason: "Estimating approach" });
+  });
+
+  it("reserves only bounded clearance for recently observed stalls", () => {
+    const learner = new LeapLearner(player.y, [model]);
+    const tick = (t: number) => learner.decide({ player, objects: [{ ...obstacle, x: 420 - t * .4 }] },
+      t, 5, 1, 33, policy);
+    [0, 33, 66, 99].forEach(tick);
+    const steady = learner.lastPlan!;
+    tick(321);
+    const delayed = learner.lastPlan!;
+    expect(delayed.desiredMs).toBeGreaterThan(steady.desiredMs);
+    expect(delayed.desiredMs - steady.desiredMs).toBeLessThanOrEqual(33);
+    expect(delayed.desiredMs).toBeLessThan(delayed.latestMs);
+  });
+
   it("recognizes objectives, coaching and intervention without arbitrary execution", () => {
     expect(interpret("Play this game and reach 300 points.")).toMatchObject({ target: 300, command: "play" });
     expect(interpret("You're reacting too slowly.").changes).toContain("latency");

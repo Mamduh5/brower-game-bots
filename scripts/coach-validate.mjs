@@ -11,9 +11,12 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const destination = path.join(root, "data", "coach", "validation", randomUUID());
 const memory = new CoachMemory(root);
 if (memory.problem) throw Error(memory.problem);
-const argument = process.argv[2] ?? "--target=300";
-if (!/^--target=[1-9]\d{0,4}$/.test(argument) || process.argv.length > 3) {
-  throw Error("Usage: pnpm coach:validate [--target=1000]");
+const args = process.argv.slice(2);
+const sampleCounters = args.at(-1) !== "--no-counters";
+if (!sampleCounters) args.pop();
+const argument = args[0] ?? "--target=300";
+if (!/^--target=[1-9]\d{0,4}$/.test(argument) || args.length > 1) {
+  throw Error("Usage: pnpm coach:validate [--target=1000] [--no-counters]");
 }
 const objective = "Play Chrome Dino and reach " + argument.slice("--target=".length) + " points.";
 const { target } = interpret(objective);
@@ -29,7 +32,7 @@ for (const file of ["packages/agent-player/dist/coach/leap.js", "packages/agent-
 }
 const summary = {
   objective, target, limits, strategy, arcs, build, node: process.version, startedAt: new Date().toISOString(),
-  runs: [], wins: 0, passed: false
+  sampleCounters, runs: [], wins: 0, passed: false
 };
 const save = () => writeFile(path.join(destination, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
 await mkdir(destination, { recursive: true });
@@ -44,7 +47,7 @@ for (let i = 1; i <= limits.attempts && !controller.signal.aborted; i++) {
   try {
     const r = await runAttempt(destination, {
       limits, target: () => target, strategy: () => strategy, arcs: [...arcs],
-      signal: controller.signal, event() {}, preview() {}, sample: sampler.sample
+      signal: controller.signal, event() {}, preview() {}, ...(sampleCounters ? { sample: sampler.sample } : {})
     });
     const source = path.join(destination, "data", "coach", "evidence", r.id);
     const files = {};
