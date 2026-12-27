@@ -1,3 +1,4 @@
+param([switch]$Open)
 # Use a recent installed Node for this process only. Leave the NVM default intact.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -15,7 +16,13 @@ try {
     }
     node node_modules/typescript/bin/tsc -b apps/bot-gui
     if ($LASTEXITCODE -ne 0) { throw 'Build failed. Check pnpm install --frozen-lockfile.' }
-    node apps/bot-gui/dist/server.js
+    if (-not (Test-Path -LiteralPath 'packages/environment-windows/bin/DesktopBridge.exe')) {
+        node packages/environment-windows/scripts/build-native.mjs
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Desktop setup failed. Built-in browser play is still available.' }
+    }
+    if ($Open) { node apps/bot-gui/dist/server.js --open-coach }
+    else { node apps/bot-gui/dist/server.js }
+    if ($LASTEXITCODE -ne 0) { throw 'The Game coach server stopped unexpectedly.' }
 } finally {
     $env:Path = $oldPath
     Pop-Location

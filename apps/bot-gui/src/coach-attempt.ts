@@ -2,17 +2,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { z } from "zod";
+import type { Limits } from "./coach-limits.js";
 import { LeapLearner, predict, type Arc, type Strategy, type Launch } from "@game-bots/agent-player";
 import { DinoVision, dinoTarget, ScoreTracker } from "@game-bots/chrome-dino";
 import { VisualSession } from "@game-bots/environment-playwright";
 
-export const Limits = z.object({
-  attempts: z.number().int().min(1).max(20).default(5),
-  seconds: z.number().int().min(10).max(300).default(90),
-  actions: z.number().int().min(1).max(500).default(120)
-});
-export type Limits = z.infer<typeof Limits>;
+export { Limits } from "./coach-limits.js";
 export type Metrics = Record<string, string | number>;
 interface Controls {
   limits: Limits;

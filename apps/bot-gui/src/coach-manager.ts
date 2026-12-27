@@ -14,7 +14,6 @@ type Phase = "idle" | "starting" | "playing" | "paused" | "stopped" | "complete"
 
 export class CoachManager {
   private readonly memory: CoachMemory;
-  private readonly advisor: CoachAdvisor;
   private phase: Phase = "idle";
   private attempt = 0;
   private limits = Limits.parse({});
@@ -29,11 +28,12 @@ export class CoachManager {
   private paused = false;
   frame: Buffer | undefined;
 
-  constructor(private readonly root: string) {
+  constructor(private readonly root: string, private readonly advisor = new CoachAdvisor(root)) {
     this.memory = new CoachMemory(root);
-    this.advisor = new CoachAdvisor(root);
     if (this.memory.problem) this.phase = "assistance";
   }
+
+  get active() { return !!this.task || this.advisor.status().busy; }
 
   state() {
     const { book } = this.memory;

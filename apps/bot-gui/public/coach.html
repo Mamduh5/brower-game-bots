@@ -25,22 +25,57 @@
     </header>
     <main class="wrap">
       <div class="row title">
-        <h1>Chrome Dino</h1>
-        <span>Normal speed &middot; Isolated browser</span>
+        <div class="game-heading">
+          <h1 id="game-name">Game coach</h1>
+          <p id="game-source">Connecting to the local coach…</p>
+        </div>
+        <button id="choose-game" aria-haspopup="dialog" disabled>Change game</button>
         <span class="badge" id="phase" role="status">Connecting</span>
+        <button id="pause" type="button" hidden>Pause</button>
+        <button id="stop" type="button" class="danger" hidden>Stop <kbd>F8</kbd></button>
       </div>
+      <dialog id="game-picker" aria-labelledby="picker-title">
+        <div class="row">
+          <h2 id="picker-title">Choose a game</h2>
+          <button type="button" id="cancel-picker">Cancel</button>
+        </div>
+        <p class="hint">Open a game that allows automation. Select its window to start learning or return to a saved game.</p>
+        <form id="select-game">
+          <label for="window">Game window</label>
+          <div class="row">
+            <select id="window" required disabled><option value="">Choose a window</option></select>
+            <button type="button" id="refresh-windows">Refresh</button>
+          </div>
+          <p id="window-status" role="status" class="hint"></p>
+          <label for="profile">Game name <span>(optional)</span></label>
+          <input id="profile" maxlength="64" placeholder="Use the window title" autocomplete="off" aria-describedby="profile-hint">
+          <p id="profile-hint" class="hint">Give each experience that shares a window title a different name. Use the same app, title and name next time to reload its learning.</p>
+          <p id="picker-error" class="alert" role="alert" hidden></p>
+          <button id="select-window" class="primary" disabled>Use this window</button>
+        </form>
+        <button type="button" id="select-dino">Use Chrome Dino · Built in</button>
+      </dialog>
       <p id="offline" class="alert" role="alert" hidden></p>
       <p id="error" class="alert" role="alert" hidden></p>
       <div class="layout">
         <div class="column">
           <section aria-label="Gameplay">
             <form id="setup">
+              <div id="desktop-setup" hidden>
+                <p>The bot brings the game to the front and learns from visible changes. Switch back here to pause and give feedback. Press <kbd>F8</kbd> to stop.</p>
+                <label class="permission"><input type="checkbox" id="permitted" autocomplete="off"> This game allows automation and I have permission to use the bot.</label>
+              </div>
               <label for="objective">Objective</label>
               <div class="row">
-                <input id="objective" required maxlength="500" value="Play this game and reach 300 points." disabled>
+                <input id="objective" required maxlength="500" disabled>
                 <button class="primary" id="start" disabled>Start bot</button>
-                <button id="pause" type="button" hidden>Pause</button>
-                <button id="stop" type="button" class="danger" title="F8 while this page has focus" hidden>Stop <kbd>F8</kbd></button>
+              </div>
+              <div id="goals" class="row examples" aria-label="Example goals" hidden>
+                <button type="button">Learn the controls</button>
+                <button type="button">Move the blue player to the green target</button>
+                <button type="button">Look right</button>
+                <button type="button">Click the yellow button</button>
+                <p>Try a visible goal or join steps with “then”. For an unfamiliar goal the bot can only test how controls affect the screen.</p>
               </div>
               <details id="limits">
                 <summary id="limits-summary">Run limits</summary>
@@ -50,22 +85,23 @@
                   <label>Actions per attempt<input id="actions" type="number" required min="1" max="500" value="120"></label>
                 </div>
               </details>
-              <p class="hint" id="stop-hint" hidden>Pause ends this attempt. Resume uses the next one if available. F8 stops play while this page has focus.</p>
+              <p class="hint" id="stop-hint" hidden></p>
             </form>
-            <div class="preview">
+            <div class="preview" id="preview">
               <div id="standby">
                 <svg width="48" height="40" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
                   <path d="M4 13V4h9M35 4h9v9M44 27v9h-9M13 36H4v-9M19 12v16l13-8Z"/>
                 </svg>
                 <p id="preview-note">The game will appear here when you start.</p>
               </div>
-              <img id="frame" alt="Latest view of the playfield and score from the bot" hidden>
+              <img id="frame" alt="Latest game view from the bot" hidden>
             </div>
-            <dl class="scoreboard">
-              <div><dt>Score</dt><dd id="score">—</dd></div>
-              <div><dt>Target</dt><dd id="target">—</dd></div>
+            <dl class="scoreboard" id="scoreboard">
+              <div class="dino-only"><dt>Score</dt><dd id="score">—</dd></div>
+              <div class="dino-only"><dt>Target</dt><dd id="target">—</dd></div>
               <div><dt>Attempt</dt><dd id="attempt">—</dd></div>
-              <div><dt>Recent best</dt><dd id="best">—</dd></div>
+              <div class="dino-only"><dt>Recent best</dt><dd id="best">—</dd></div>
+              <div id="window-progress" hidden><dt>Progress</dt><dd id="progress">—</dd></div>
             </dl>
             <p class="hint" id="activity"></p>
           </section>
@@ -87,10 +123,18 @@
                 <input id="instruction" aria-label="Instruction" required maxlength="500" placeholder="Try jumping later" disabled>
                 <button class="primary" id="send" disabled>Send</button>
               </div>
-              <div class="row examples" aria-label="Example instructions">
+              <div class="row examples" id="dino-examples" aria-label="Example instructions">
                 <button type="button">Jump later</button>
                 <button type="button">Obstacles get faster</button>
                 <button type="button">Explain why you failed</button>
+              </div>
+              <div class="row examples" id="window-examples" aria-label="Example instructions" hidden>
+                <button type="button">Use the arrow keys instead</button>
+                <button type="button">Hold keys longer</button>
+                <button type="button">Avoid Space</button>
+                <button type="button">Press E to interact</button>
+                <button type="button">The player is blue</button>
+                <button type="button">What did you learn?</button>
               </div>
             </form>
             <p id="message" role="status" hidden></p>
@@ -112,9 +156,10 @@
         </aside>
       </div>
       <details class="panel" id="cloud">
-        <summary>Optional AI review <span id="usage"></span></summary>
+        <summary>AI usage &amp; budgets <span id="usage"></span></summary>
         <div class="row">
-          <p>One paid review sends gameplay measurements to the selected provider. Set limits and credentials in <code>.env.coach</code> using <code>.env.example</code>, then restart the server.</p>
+          <p id="review-hint">One paid review sends Chrome Dino measurements to the selected provider. Set limits and credentials in <code>.env.coach</code> using <code>.env.example</code>, then restart the server.</p>
+          <p id="local-hint" hidden>Window learning runs locally. Paid reviews are available for Chrome Dino only.</p>
           <button type="button" id="toggle-ai" disabled>Pause AI</button>
         </div>
         <div id="providers"></div>

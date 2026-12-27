@@ -1,5 +1,6 @@
 import { createReadStream, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { createServer, get, type IncomingMessage, type ServerResponse } from "node:http";
 import { closeWindowsDesktopSessions } from "@game-bots/environment-windows";
@@ -9,7 +10,7 @@ import { BotRunManager, discoverScreenshotPaths } from "./live-runner.js";
 import { DesktopManager } from "./desktop-manager.js";
 import { DesktopRecordingManager } from "./desktop-recording-manager.js";
 import { isLocalDesktopRequest } from "./desktop-security.js";
-import { CoachManager } from "./coach-manager.js";
+import { GameCoach } from "./game-coach.js";
 import {
   discoverCatAndDogSummaries,
   getSummaryRelativePathForRun,
@@ -28,12 +29,23 @@ const options = parseServerOptions(process.argv.slice(2));
 const botRunManager = new BotRunManager(repoRoot);
 const desktopManager = new DesktopManager(repoRoot);
 const recordingManager = new DesktopRecordingManager(repoRoot, desktopManager);
-const coach = new CoachManager(repoRoot);
+let desktopRequests = 0;
+const coach = new GameCoach(repoRoot, undefined, () => desktopRequests > 0 || recordingManager.inputReserved);
 
 const canonicalRoot = realpathSync(repoRoot);
 const repositoryId = createHash("sha256").update(process.platform === "win32" ? canonicalRoot.toLowerCase() : canonicalRoot).digest("hex");
 const identityPath = "/api/gui-instance";
 let shuttingDown = false;
+
+function showCoach() {
+  if (process.platform !== "win32" || !process.argv.includes("--open-coach")) return;
+  const host = options.host === "::1" || options.host === "::" ? "[::1]" : "127.0.0.1";
+  const url = `http://${host}:${options.port}/`;
+  const browser = spawn(path.join(process.env.WINDIR ?? "C:\\Windows", "explorer.exe"), [url],
+    { windowsHide: true, detached: true, stdio: "ignore" });
+  browser.on("error", () => console.log("Open " + url + " in your browser."));
+  browser.unref();
+}
 
 const server = createServer((request, response) => {
   if (shuttingDown) { sendJson(response, 503, { error: "GUI is shutting down." }); return; }
@@ -103,6 +115,7 @@ server.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EADDRINUSE") {
       if (await existingInstanceMatches()) {
         console.log(`This repository's bot GUI is already running on ${options.host}:${options.port}. Reuse the existing GUI.`);
+        showCoach();
         await shutdown(0);
       } else {
         console.error(`Cannot start GUI: ${options.host}:${options.port} is occupied by an unidentified server (possibly an older GUI). Close that server or use BOT_GUI_PORT to choose another port. No process was stopped.`);
@@ -118,6 +131,7 @@ server.on("error", (error: NodeJS.ErrnoException) => {
 server.listen(options.port, options.host, () => {
   const hostForUrl = options.host === "0.0.0.0" ? "localhost" : options.host;
   process.stdout.write(`Browser Game Bots listening at http://${hostForUrl}:${options.port}\n`);
+  showCoach();
 });
 
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -135,10 +149,15 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     response.setHeader("cache-control", "no-store");
     const action = requestUrl.pathname.slice("/api/coach/".length);
     if (request.method === "GET" && action === "state") sendJson(response, 200, coach.state());
+    else if (request.method === "GET" && action === "windows") {
+      try { sendJson(response, 200, { windows: await coach.windows() }); }
+      catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Unable to list games." }); }
+    }
     else if (request.method === "GET" && action === "frame") {
-      response.statusCode = coach.frame ? 200 : 204;
+      const frame = coach.preview(requestUrl.searchParams.get("gameKey"), requestUrl.searchParams.get("selection"));
+      response.statusCode = frame ? 200 : 204;
       response.setHeader("content-type", "image/png");
-      response.end(coach.frame);
+      response.end(frame);
     } else if (request.method === "POST" && action === "control") {
       try { sendJson(response, 200, await coach.control(await readRequestJson(request))); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error && !(error instanceof SyntaxError) ? error.message : "Invalid command." }); }
@@ -149,8 +168,11 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
   if (requestUrl.pathname.startsWith("/api/desktop/")) {
     if (!isLocalDesktopRequest(request)) { sendJson(response, 403, { error: "Desktop control requires a same-origin localhost request." }); return; }
     response.setHeader("cache-control", "no-store");
+    const action = requestUrl.pathname.slice("/api/desktop/".length);
+    const arms = request.method === "POST" && ["start", "preview", "resume", "recording/start", "recording/resume"].includes(action);
+    if (arms && coach.windowActive) { sendJson(response, 409, { error: "Stop the window coach first." }); return; }
+    if (arms) desktopRequests++;
     try {
-      const action = requestUrl.pathname.slice("/api/desktop/".length);
       if (request.method === "GET" && action === "windows") sendJson(response, 200, { windows: await desktopManager.windows() });
       else if (request.method === "GET" && action === "state") {
         const run = desktopManager.state();
@@ -185,6 +207,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
       }
       else sendJson(response, 404, { error: "Desktop route not found" });
     } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) }); }
+    finally { if (arms) desktopRequests--; }
     return;
   }
 
@@ -359,6 +382,7 @@ async function readRequestJson(request: IncomingMessage): Promise<Record<string,
 }
 
 async function sendStaticFile(response: ServerResponse, relativePath: string): Promise<void> {
+  response.setHeader("x-frame-options", "DENY");
   const resolvedPath = path.resolve(staticRoot, relativePath);
   const relativeToStaticRoot = path.relative(staticRoot, resolvedPath);
   if (relativeToStaticRoot.startsWith("..") || path.isAbsolute(relativeToStaticRoot)) {

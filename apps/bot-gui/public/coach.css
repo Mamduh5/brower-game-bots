@@ -25,7 +25,12 @@ nav svg { color: #fff; }
 h1 { color: var(--ink); font-size: 30px; letter-spacing: -.035em; line-height: 1.2; }
 h2 { font-size: 18px; letter-spacing: -.02em; }
 h3 { font-size: 14px; margin: 18px 0 4px; }
-.title { margin: 24px 0 18px; gap: 8px 18px; color: var(--muted); }
+.title { padding: 18px 0; gap: 8px 12px; }
+.title.active { position: sticky; top: 0; z-index: 2; background: #f3f6f7; }
+.game-heading { min-width: 0; max-width: min(65%, 640px); }
+.game-heading h1, .game-heading p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.game-heading p { margin-top: 2px; }
+#choose-game { color: var(--brand); }
 .badge { margin-left: auto; padding: 5px 12px; border-radius: 20px; background: #e4eaee; font-size: 14px; font-weight: 650; }
 .badge::before { display: inline-block; content: ""; width: 8px; height: 8px; background: currentColor; border-radius: 50%; margin-right: 8px; }
 [data-phase="playing"], [data-phase="complete"] { color: var(--brand); background: #d0f1e3; }
@@ -36,9 +41,9 @@ h3 { font-size: 14px; margin: 18px 0 4px; }
 section, .panel { padding: 20px; border-radius: 14px; background: white; border: 1px solid var(--line); }
 label, summary, button { font-size: 14px; font-weight: 620; }
 label { display: block; }
-input, button { color: inherit; font-family: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #b8cacf; background: white; }
-input { min-width: 0; font-size: 15px; flex: 1 1 160px; }
-input:disabled { opacity: 1; background: #f4f8f8; }
+input, select, button { color: inherit; font-family: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #b8cacf; background: white; }
+input, select { min-width: 0; font-size: 15px; flex: 1 1 160px; }
+input:disabled, select:disabled { opacity: 1; background: #f4f8f8; }
 button, summary { cursor: pointer; }
 button:hover:enabled { background: #edf5f3; }
 button:disabled { cursor: default; opacity: .52; }
@@ -46,9 +51,22 @@ button:disabled { cursor: default; opacity: .52; }
 .primary:hover:enabled { background: #0c5046; }
 .danger { color: var(--danger); border-color: #e4b1b4; }
 .danger:hover:enabled { background: #fff1f0; }
-kbd { font: 12px/1.2 monospace; border: 1px solid #e4b1b4; border-radius: 4px; padding: 1px 4px; }
+kbd { font: 12px/1.2 monospace; border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; }
 :focus-visible { outline: 3px solid #157caa; outline-offset: 2px; }
 label + .row, .examples { margin-top: 8px; }
+dialog { border: none; border-radius: 14px; padding: 22px; width: min(510px, 94vw); max-height: 92dvh; color: inherit; }
+dialog::backdrop { background: #142f3a77; }
+#select-game { border-block: 1px solid var(--line); margin: 15px 0; padding: 16px 0; }
+#select-game span { color: var(--muted); font-weight: 400; }
+#window { width: 0; }
+#cancel-picker { margin-left: auto; }
+label[for="profile"], #select-window { margin-top: 18px; }
+#profile, #select-window, #select-dino { width: 100%; }
+#profile { margin-top: 6px; }
+#profile-hint { font-size: 13px; }
+#desktop-setup { margin-bottom: 14px; }
+.permission { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+#permitted { accent-color: var(--brand); flex: 0 0 18px; margin: 0; height: 18px; }
 #limits { margin-top: 10px; }
 #limits summary, #usage { font-size: 13px; font-weight: 500; color: var(--muted); }
 #limits .row { margin-top: 8px; }
@@ -59,12 +77,16 @@ label + .row, .examples { margin-top: 8px; }
 .preview { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 1; min-height: 138px; margin: 16px 0; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); }
 #standby { display: grid; place-items: center; align-content: center; width: 100%; height: 100%; gap: 8px; padding: 12px; text-align: center; color: #648f88; background: radial-gradient(#d9e5e5 1px, transparent 1px) 0 0 / 15px 15px #f6fafa; }
 /* Fill the preview with the playfield and score of the fixed 800 × 500 Dino viewport. */
-.preview:has(#frame:not([hidden])) { aspect-ratio: 600 / 180; min-height: 0; }
-#frame { position: absolute; top: -10%; left: -16.667%; width: 133.334%; }
+.preview:not(.desktop):has(#frame:not([hidden])) { aspect-ratio: 600 / 180; min-height: 0; }
+.preview:not(.desktop) #frame { position: absolute; top: -10%; left: -16.667%; width: 133.334%; }
+.preview.desktop:has(#frame:not([hidden])) { aspect-ratio: 16 / 9; max-height: 48vh; background: #142630; }
+.preview.desktop #frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .scoreboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 dt { font-size: 13px; color: var(--muted); }
 .scoreboard dd { font-size: 23px; font-weight: 670; }
 #score { color: var(--brand); }
+.scoreboard.desktop { grid-template-columns: max-content minmax(0, 1fr); gap: 26px; }
+#progress { color: var(--brand); overflow-wrap: anywhere; font-size: 16px; font-weight: 600; }
 #activity { border-top: 1px solid var(--line); padding-top: 12px; }
 .examples { gap: 6px; }
 .examples button, .minor { font-size: 13px; padding: 5px 8px; border-color: var(--line); font-weight: 500; }
@@ -75,6 +97,7 @@ dt { font-size: 13px; color: var(--muted); }
 #message { color: var(--brand); background: #edf7f4; }
 .alert { color: #973125; background: #fff0e9; margin-bottom: 12px; }
 .scroll { list-style: none; padding: 0; max-height: 310px; overflow: auto; margin-top: 6px; }
+li .row > * { min-width: 0; }
 li { padding: 10px 0; }
 li + li { border-top: 1px solid var(--line); }
 li:last-child { padding-bottom: 3px; }
@@ -103,8 +126,12 @@ li .row { font-size: 13px; margin-bottom: 5px; }
   .wrap { padding-inline: 12px; }
   nav.row { gap: 8px 14px; font-size: 14px; }
   nav a[aria-current] { width: 100%; }
-  .title { margin: 16px 0; }
-  .title > span:first-of-type { order: 1; width: 100%; font-size: 14px; }
+  .title { gap: 8px; padding: 12px 0; }
+  .game-heading { flex-basis: 100%; max-width: 100%; }
+  .game-heading h1 { font-size: 22px; }
+  .title.active .badge { margin: 0 auto 0 0; }
+  .badge { padding: 4px 9px; font-size: 13px; }
+  .title button { padding: 8px 10px; }
   .layout { gap: 12px; }
   section, .panel { padding: 14px; }
   #objective { flex-basis: 100%; }
@@ -112,5 +139,7 @@ li .row { font-size: 13px; margin-bottom: 5px; }
   .scoreboard { gap: 4px; }
   .scoreboard dt { font-size: 12px; }
   .scoreboard dd { font-size: 19px; }
-  input { padding: 9px; font-size: 16px; }
+  input, select { padding: 9px; font-size: 16px; }
+  dialog { padding: 16px; }
+  #window { flex-basis: 100%; }
 }

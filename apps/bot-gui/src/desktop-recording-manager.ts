@@ -49,6 +49,7 @@ export class DesktopRecordingManager {
       return result;
     });
   }
+  get inputReserved() { return !!this.armedBot || activeRecording(this.nativeState) || this.botActive(); }
   snapshot(knownDraft?: number) {
     const { events: _events, ...recording } = this.nativeState ?? {};
     return { recording: this.nativeState ? recording : null, draft: knownDraft === this.convertedGeneration ? null : this.draft, draftId: this.convertedGeneration, error: this.error, botArmed: this.armedBot !== null, armedProfileName: this.armedBot?.profile.name ?? null, teaching: this.teaching.snapshot() };
