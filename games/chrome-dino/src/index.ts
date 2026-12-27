@@ -22,7 +22,10 @@ export class DinoVision {
       }
       offset += length + 12;
     }
-    const rows = inflateSync(Buffer.concat(chunks), { maxOutputLength: 2401 * 500 });
+    // A known-size output buffer avoids dozens of small chunks and a second
+    // full-frame concatenation on every observation.
+    const bytes = 2401 * 500;
+    const rows = inflateSync(Buffer.concat(chunks), { chunkSize: bytes + 1, maxOutputLength: bytes });
     for (let y = 0; y < 180; y++) {
       const start = y * 2401;
       if (rows[start] !== 2) return PNG.sync.read(frame).data;

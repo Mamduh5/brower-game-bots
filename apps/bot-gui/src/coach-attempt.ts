@@ -91,7 +91,8 @@ export async function runAttempt(root: string, controls: Controls) {
   try {
     await session.start(signal);
     if (controls.sample) controls.sample(await session.processIds().catch(() => []));
-    const idle = await session.next(signal);
+    // The idle page may only render once before play begins.
+    const idle = await session.still(signal);
     const start = vision.observe(idle.png);
     if (!start.player || start.over || start.score !== null || start.objects.length) throw Error("Start screen not recognized");
     images.set("start", idle.png);
@@ -110,7 +111,7 @@ export async function runAttempt(root: string, controls: Controls) {
       const f = overAt ? await session.still(signal) : await session.next(signal);
       const strategy = controls.strategy();
       const maxAge = strategy.latency ? 65 : 100;
-      if (f.captured <= previous || f.received < f.captured - 3 || (!overAt && Date.now() - f.captured > maxAge)) {
+      if (f.captured < origin || f.captured <= previous || f.received < f.captured - 3 || (!overAt && Date.now() - f.captured > maxAge)) {
         watch.stale++;
         if (Date.now() - Math.max(previous, launchTime) > 2500) { reason = "No sufficiently fresh observation for 2.5 seconds."; break; }
         continue;

@@ -61,7 +61,9 @@ export class VisualSession {
       this.current = { png: Buffer.from(data, "base64"), captured: metadata.timestamp * 1000, received };
       this.wake?.();
     });
-    await stream.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    // Sample alternate compositor frames to leave CPU headroom for the game
+    // and input dispatch. This only controls capture, never the game's clock.
+    await stream.send("Page.startScreencast", { format: "png", everyNthFrame: 2 });
     this.started = true;
   }
 

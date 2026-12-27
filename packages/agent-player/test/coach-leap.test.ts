@@ -64,6 +64,32 @@ describe("visual action learning", () => {
     expect(learner.decide({ player, objects: [] }, 2600, 1, 1, 20, policy).kind).toBe("lost");
   });
 
+  it("resumes after a sparsely observed landing without learning a false duration", () => {
+    const learner = new LeapLearner(player.y, [model]);
+    learner.dispatched(0, planLeap(model, player, obstacle, undefined, policy));
+    const tick = (time: number, lift: number, x: number) =>
+      learner.decide({ player: { ...player, y: player.y - lift }, objects: [{ ...obstacle, x }] }, time, 10, 2, 30, policy);
+    tick(350, 85, 270);
+    tick(460, 51, 225);
+    tick(500, 36, 210);
+    tick(580, 0, 178);
+    expect(learner.learned).toHaveLength(0);
+    expect(learner.cleared).toHaveLength(1);
+    expect(tick(660, 0, 146).kind).toBe("jump");
+  });
+
+  it("checks a transient speed spike against a previously cleared crossing", () => {
+    const learner = new LeapLearner(player.y, [model]);
+    learner.dispatched(0, planLeap(model, player, obstacle, undefined, policy));
+    const tick = (time: number, lift: number, x: number) =>
+      learner.decide({ player: { ...player, y: player.y - lift }, objects: [{ ...obstacle, x }] }, time, 5, 2, 16, { ...policy, velocity: true });
+    for (const [i, lift] of [40, 70, 90, 70, 40, 0].entries()) tick(100 * (i + 1), lift, 590 - i * 40);
+    // The tracked object's short fit briefly triples. At a 186 px gap
+    // jumping now would be much too early if the earlier trend resumes.
+    for (let i = 1; i <= 6; i++) expect(tick(600 + i * 20, 0, 390 - i * 24).kind).toBe("wait");
+    expect(learner.lastPlan!.pxPerSecond).toBeLessThan(600);
+  });
+
   it("recognizes objectives, coaching and intervention without arbitrary execution", () => {
     expect(interpret("Play this game and reach 300 points.")).toMatchObject({ target: 300, command: "play" });
     expect(interpret("You're reacting too slowly.").changes).toContain("latency");

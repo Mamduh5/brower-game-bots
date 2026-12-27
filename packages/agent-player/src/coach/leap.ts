@@ -26,9 +26,14 @@ function median(values: number[]) {
 // Samples reset on a discontinuity rather than measuring between distinct objects.
 class Approach {
   points: { x: number; t: number }[] = [];
-  observe(object: Box | undefined, now: number, short: boolean) {
+  private estimates: number[] = [];
+
+  observe(object: Box | undefined, now: number, short: boolean, reference: number) {
     const last = this.points.at(-1);
-    if (!object || (last && (object.x > last.x + 2 || now - last.t > 300))) this.points = [];
+    if (!object || (last && (object.x > last.x + 2 || now - last.t > 300))) {
+      this.points = [];
+      this.estimates = [];
+    }
     if (!object) return 0;
     this.points.push({ x: object.x, t: now });
     this.points = this.points.filter(p => now - p.t <= (short ? 185 : 350));
@@ -42,7 +47,17 @@ class Approach {
     }
     const n = this.points.length;
     const speed = (t * x - n * tx) / (n * tt - t * t);
-    return speed > 0 && speed < 5 ? speed : 0;
+    if (!(speed > 0 && speed < 5)) return 0;
+    // Delivery jitter can compress a burst of motion into a handful of frames.
+    // Use the current track, its recent trend and the speed of the last few
+    // successful crossings as independent checks on the short fit. A real
+    // acceleration can continue to change the reference after each landing.
+    this.estimates.push(speed);
+    if (this.estimates.length > 9) this.estimates.shift();
+    const trend = median(this.estimates);
+    if (!reference) return trend;
+    const filtered = median([speed, trend, reference]);
+    return Math.max(reference * .78, Math.min(reference * 1.22, filtered));
   }
 }
 
@@ -52,16 +67,26 @@ class Trial {
   peak = 0;
   at = 0;
   airborne = false;
+  landed = false;
+  sawFollowing = false;
+  private lastTime: number;
+  private longestGap = 0;
   samples = 0;
-  constructor(readonly start: number, readonly launch: Launch | null) {}
+  constructor(readonly start: number, readonly launch: Launch | null) { this.lastTime = start; }
   observe(time: number, lift: number) {
     const dt = time - this.start;
     if (dt < 0) return;
+    this.longestGap = Math.max(this.longestGap, time - this.lastTime);
+    this.lastTime = time;
     if (lift > 3) {
       this.airborne = true;
       this.samples++;
       if (lift > this.peak) { this.peak = lift; this.at = dt; }
     } else if (this.airborne) {
+      // Visible ground contact ends the action even when a gap makes this
+      // flight unsuitable as calibration data. Do not block the next jump.
+      this.landed = true;
+      if (this.longestGap > dt / 3) return;
       const arc = Arc.safeParse({ apex: round(this.at), lift: this.peak, flight: round(dt), speed: (this.launch?.pxPerSecond ?? 0) / 1000 });
       if (arc.success && this.samples >= 4 && this.at < dt * 0.8) return arc.data;
     }
@@ -115,6 +140,7 @@ export class LeapLearner {
   private lostSince: number | null = null;
   private probes = 0;
   private peakSpeed = 0;
+  private crossingSpeed = 0;
   private lastLift = 0;
   private rising = false;
   lastSpeed = 0;
@@ -133,7 +159,7 @@ export class LeapLearner {
 
   decide(scene: Scene, time: number, age: number, dispatch: number, interval: number, strategy: Strategy): Decision {
     const { player, objects } = scene;
-    const speed = this.motion.observe(objects[0], time, strategy.velocity);
+    const speed = this.motion.observe(objects[0], time, strategy.velocity, this.crossingSpeed);
     if (speed) {
       this.lastSpeed = speed;
       this.peakSpeed = Math.max(this.peakSpeed, speed);
@@ -149,10 +175,18 @@ export class LeapLearner {
     if (lift !== this.lastLift) this.rising = lift > this.lastLift;
     this.lastLift = lift;
     if (this.trial) {
+      const launch = this.trial.launch;
+      if (launch?.nextGap != null && this.trial.airborne && objects[0] &&
+          objects[0].x > player.x + player.width + launch.gap + launch.width) {
+        this.trial.sawFollowing = true;
+      }
       const arc = this.trial.observe(time, lift);
-      if (arc) {
-        this.learned.push(arc);
-        if (this.trial.launch) this.cleared.push(this.trial.launch);
+      if (this.trial.landed) {
+        if (arc) this.learned.push(arc);
+        if (this.trial.launch) {
+          this.cleared.push(this.trial.launch);
+          this.crossingSpeed = median(this.cleared.slice(-3).map(jump => jump.pxPerSecond)) / 1000;
+        }
         this.misses = 0;
         this.trial = null;
       } else if (time - this.trial.start > (this.trial.airborne ? 1500 : 450)) {
@@ -165,11 +199,12 @@ export class LeapLearner {
     if (this.misses >= 2) return { kind: "lost", reason: "Two inputs without a verified takeoff and landing" };
     if (lift > 2) return { kind: "wait", reason: "Waiting for visible landing" };
     const obs = objects[0];
-    const model = this.model;
-    if (!model && !obs && this.probes < 3) return { kind: "jump", launch: null };
-    if (!model || !obs || !speed || (strategy.visual && this.motion.points.length < 6)) {
+    if (!obs && !this.prior.length && !this.learned.length && this.probes < 3) return { kind: "jump", launch: null };
+    if (!obs || !speed || (strategy.visual && this.motion.points.length < 6)) {
       return { kind: "wait", reason: obs ? "Estimating approach" : "Scanning ahead" };
     }
+    const model = this.model;
+    if (!model) return { kind: "wait", reason: "No verified flight yet" };
     const launch = planLeap(model, player, obs, objects[1], strategy);
     launch.observations = this.motion.points.length;
     this.lastPlan = launch;
@@ -186,16 +221,19 @@ export class LeapLearner {
 
   diagnose(strategy: Strategy) {
     const current = this.trial?.launch;
+    const following = this.trial?.sawFollowing && !this.rising;
     const wide = current && current.width > 40;
-    const early = current && this.trial?.airborne && !this.rising;
+    const early = current && this.trial?.airborne && !this.rising && !following;
     const delta = early ? -20 : 20;
     const candidate = { ...strategy };
     if (wide) candidate.wideMs = Math.max(-60, Math.min(60, candidate.wideMs + delta));
     else candidate.biasMs = Math.max(-60, Math.min(60, candidate.biasMs + delta));
-    if (!current) candidate.latency = true;
+    if (!current || following || current.leadMs < current.riseMs) candidate.latency = true;
+    if (following) candidate.landing = true;
     if (this.jumps.length > 1 && this.peakSpeed > this.jumps[0]!.pxPerSecond / 1000 * 1.12) candidate.velocity = true;
     const fact = !current ? "no active measured crossing" : "lead " + current.leadMs + " ms, " + current.width + "×" + current.height + " px, lift " + this.lastLift + " px";
-    const guess = early ? "descent may have clipped the trailing edge" : current ? "takeoff may have been late" : "approach or landing window may have been missed";
+    const guess = following ? "the following obstacle may have arrived before recovery" :
+      early ? "descent may have clipped the trailing edge" : current ? "takeoff may have been late" : "approach or landing window may have been missed";
     return { candidate, reason: "Game over observed (" + fact + "). Hypothesis — " + guess + "." };
   }
 }
