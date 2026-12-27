@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "./games/chrome-dino" },
     {
       "path": "./packages/contracts"
     },

@@ -1,0 +1,116 @@
+:root {
+  color-scheme: light;
+  --ink: #162f38;
+  --muted: #526773;
+  --brand: #126357;
+  --line: #d9e3e5;
+  --danger: #a3282c;
+  font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: #f3f6f7;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, ol, dl, dd { margin: 0; }
+.wrap { max-width: 1220px; padding: 0 24px; margin: auto; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+header { background: white; border-bottom: 1px solid var(--line); }
+nav.row { gap: 10px 24px; padding-block: 15px; }
+a { color: var(--muted); font-weight: 550; text-decoration: none; }
+a:hover { text-decoration: underline; }
+a[aria-current] { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 18px; color: var(--ink); font-weight: 700; }
+nav svg { color: #fff; }
+h1 { color: var(--ink); font-size: 30px; letter-spacing: -.035em; line-height: 1.2; }
+h2 { font-size: 18px; letter-spacing: -.02em; }
+h3 { font-size: 14px; margin: 18px 0 4px; }
+.title { margin: 24px 0 18px; gap: 8px 18px; color: var(--muted); }
+.badge { margin-left: auto; padding: 5px 12px; border-radius: 20px; background: #e4eaee; font-size: 14px; font-weight: 650; }
+.badge::before { display: inline-block; content: ""; width: 8px; height: 8px; background: currentColor; border-radius: 50%; margin-right: 8px; }
+[data-phase="playing"], [data-phase="complete"] { color: var(--brand); background: #d0f1e3; }
+[data-phase="paused"], [data-phase="assistance"] { color: #844511; background: #ffebc9; }
+.layout, .column, #providers { display: grid; align-items: start; gap: 16px; }
+.layout { grid-template-columns: minmax(0, 1.8fr) minmax(340px, 1fr); }
+.column { grid-template-columns: minmax(0, 1fr); }
+section, .panel { padding: 20px; border-radius: 14px; background: white; border: 1px solid var(--line); }
+label, summary, button { font-size: 14px; font-weight: 620; }
+label { display: block; }
+input, button { color: inherit; font-family: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #b8cacf; background: white; }
+input { min-width: 0; font-size: 15px; flex: 1 1 160px; }
+input:disabled { opacity: 1; background: #f4f8f8; }
+button, summary { cursor: pointer; }
+button:hover:enabled { background: #edf5f3; }
+button:disabled { cursor: default; opacity: .52; }
+.primary { background: var(--brand); color: white; border-color: var(--brand); }
+.primary:hover:enabled { background: #0c5046; }
+.danger { color: var(--danger); border-color: #e4b1b4; }
+.danger:hover:enabled { background: #fff1f0; }
+kbd { font: 12px/1.2 monospace; border: 1px solid #e4b1b4; border-radius: 4px; padding: 1px 4px; }
+:focus-visible { outline: 3px solid #157caa; outline-offset: 2px; }
+label + .row, .examples { margin-top: 8px; }
+#limits { margin-top: 10px; }
+#limits summary, #usage { font-size: 13px; font-weight: 500; color: var(--muted); }
+#limits .row { margin-top: 8px; }
+#limits label { flex: 1 1 110px; font-size: 13px; }
+#limits input { display: block; width: 100%; margin-top: 4px; }
+.hint, p, ol { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.hint, h2 + p, #cloud p, #coach { margin-top: 10px; }
+.preview { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 1; min-height: 138px; margin: 16px 0; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); }
+#standby { display: grid; place-items: center; align-content: center; width: 100%; height: 100%; gap: 8px; padding: 12px; text-align: center; color: #648f88; background: radial-gradient(#d9e5e5 1px, transparent 1px) 0 0 / 15px 15px #f6fafa; }
+/* Fill the preview with the playfield and score of the fixed 800 × 500 Dino viewport. */
+.preview:has(#frame:not([hidden])) { aspect-ratio: 600 / 180; min-height: 0; }
+#frame { position: absolute; top: -10%; left: -16.667%; width: 133.334%; }
+.scoreboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+dt { font-size: 13px; color: var(--muted); }
+.scoreboard dd { font-size: 23px; font-weight: 670; }
+#score { color: var(--brand); }
+#activity { border-top: 1px solid var(--line); padding-top: 12px; }
+.examples { gap: 6px; }
+.examples button, .minor { font-size: 13px; padding: 5px 8px; border-color: var(--line); font-weight: 500; }
+.examples button { color: var(--brand); border: none; background: #ecf6f4; }
+.examples button:hover:enabled { background: #d9f1e8; }
+.minor { margin-left: auto; color: var(--danger); }
+#message, .alert { padding: 10px 12px; border-radius: 8px; margin-top: 12px; white-space: pre-line; }
+#message { color: var(--brand); background: #edf7f4; }
+.alert { color: #973125; background: #fff0e9; margin-bottom: 12px; }
+.scroll { list-style: none; padding: 0; max-height: 310px; overflow: auto; margin-top: 6px; }
+li { padding: 10px 0; }
+li + li { border-top: 1px solid var(--line); }
+li:last-child { padding-bottom: 3px; }
+li strong { color: var(--ink); }
+li .row { font-size: 13px; margin-bottom: 5px; }
+.history strong { font-size: 16px; }
+.history small { margin-left: auto; font-size: 12px; }
+#decisions { max-height: 150px; }
+#decisions li { padding: 6px 0; }
+.stats { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 10px; overflow-wrap: anywhere; }
+.stats dd { font-weight: 590; font-size: 14px; }
+#cloud { margin: 16px 0 32px; }
+#cloud .row p { flex: 1 1 280px; }
+#usage { margin-left: 6px; }
+#providers { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
+#providers section { border-radius: 8px; padding: 14px; }
+#providers h3 { margin-top: 0; overflow-wrap: anywhere; }
+#providers button { margin-top: 12px; }
+@media (max-width: 890px) {
+  .layout, #providers { grid-template-columns: minmax(0, 1fr); }
+  .column { display: contents; }
+  .layout > .column > :first-child { order: -1; }
+  .panel { order: 1; }
+}
+@media (max-width: 580px) {
+  .wrap { padding-inline: 12px; }
+  nav.row { gap: 8px 14px; font-size: 14px; }
+  nav a[aria-current] { width: 100%; }
+  .title { margin: 16px 0; }
+  .title > span:first-of-type { order: 1; width: 100%; font-size: 14px; }
+  .layout { gap: 12px; }
+  section, .panel { padding: 14px; }
+  #objective { flex-basis: 100%; }
+  #setup button { flex-grow: 1; }
+  .scoreboard { gap: 4px; }
+  .scoreboard dt { font-size: 12px; }
+  .scoreboard dd { font-size: 19px; }
+  input { padding: 9px; font-size: 16px; }
+}

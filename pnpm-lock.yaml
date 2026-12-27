@@ -96,6 +96,12 @@ importers:
       '@game-bots/artifact-store-fs':
         specifier: workspace:*
         version: link:../../packages/artifact-store-fs
+      '@game-bots/chrome-dino':
+        specifier: workspace:*
+        version: link:../../games/chrome-dino
+      '@game-bots/environment-playwright':
+        specifier: workspace:*
+        version: link:../../packages/environment-playwright
       '@game-bots/environment-sdk':
         specifier: workspace:*
         version: link:../../packages/environment-sdk
@@ -145,6 +151,12 @@ importers:
       '@game-bots/runtime-core':
         specifier: workspace:*
         version: link:../../packages/runtime-core
+
+  games/chrome-dino:
+    dependencies:
+      pngjs:
+        specifier: ^7.0.0
+        version: 7.0.0
 
   games/minesweeper-online-web:
     dependencies:

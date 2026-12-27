@@ -9,6 +9,8 @@
     "src/**/*.ts"
   ],
   "references": [
+    { "path": "../../games/chrome-dino" },
+    { "path": "../../packages/environment-playwright" },
     {
       "path": "../../packages/agent-player"
     },

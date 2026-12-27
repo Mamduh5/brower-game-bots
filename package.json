@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@10.0.0",
   "scripts": {
+    "coach:validate": "tsc -b apps/bot-gui && node scripts/coach-validate.mjs",
     "build": "pnpm -r --if-present run build",
     "clean": "pnpm -r --if-present run clean",
     "dev": "pnpm --filter @game-bots/bot-cli run dev",

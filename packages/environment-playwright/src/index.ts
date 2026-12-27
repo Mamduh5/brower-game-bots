@@ -1,4 +1,5 @@
 export * from "./browser-session.js";
+export * from "./visual-session.js";
 export * from "./capture/console-stream.js";
 export * from "./capture/dom-snapshot.js";
 export * from "./capture/network-stream.js";

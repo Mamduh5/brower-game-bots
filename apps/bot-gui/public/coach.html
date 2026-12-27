@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
+    <title>Game coach · Browser Game Bots</title>
+    <link rel="stylesheet" href="/coach.css">
+    <script type="module" src="/coach.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap row" aria-label="Game bots">
+        <a href="/coach.html" aria-current="page">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#126357" stroke="none"/>
+            <path d="M10 9h12c3 0 4 2 4.5 5L28 22q-1 4-5 1l-3-4h-8l-3 4q-4 3-5-1l1.5-8C6 11 7 9 10 9Z"/>
+            <path d="M9 14h5m-2.5-2.5v5M20 15h.1M23 12.5h.1"/>
+          </svg>
+          Game coach
+        </a>
+        <a href="/index.html">Runs &amp; reports</a>
+        <a href="/desktop.html">Desktop automation</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="row title">
+        <h1>Chrome Dino</h1>
+        <span>Normal speed &middot; Isolated browser</span>
+        <span class="badge" id="phase" role="status">Connecting</span>
+      </div>
+      <p id="offline" class="alert" role="alert" hidden></p>
+      <p id="error" class="alert" role="alert" hidden></p>
+      <div class="layout">
+        <div class="column">
+          <section aria-label="Gameplay">
+            <form id="setup">
+              <label for="objective">Objective</label>
+              <div class="row">
+                <input id="objective" required maxlength="500" value="Play this game and reach 300 points." disabled>
+                <button class="primary" id="start" disabled>Start bot</button>
+                <button id="pause" type="button" hidden>Pause</button>
+                <button id="stop" type="button" class="danger" title="F8 while this page has focus" hidden>Stop <kbd>F8</kbd></button>
+              </div>
+              <details id="limits">
+                <summary id="limits-summary">Run limits</summary>
+                <div class="row">
+                  <label>Attempts<input id="attempts" type="number" required min="1" max="20" value="5"></label>
+                  <label>Seconds per attempt<input id="seconds" type="number" required min="10" max="300" value="90"></label>
+                  <label>Actions per attempt<input id="actions" type="number" required min="1" max="500" value="120"></label>
+                </div>
+              </details>
+              <p class="hint" id="stop-hint" hidden>Pause ends this attempt. Resume uses the next one if available. F8 stops play while this page has focus.</p>
+            </form>
+            <div class="preview">
+              <div id="standby">
+                <svg width="48" height="40" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 13V4h9M35 4h9v9M44 27v9h-9M13 36H4v-9M19 12v16l13-8Z"/>
+                </svg>
+                <p id="preview-note">The game will appear here when you start.</p>
+              </div>
+              <img id="frame" alt="Latest view of the playfield and score from the bot" hidden>
+            </div>
+            <dl class="scoreboard">
+              <div><dt>Score</dt><dd id="score">—</dd></div>
+              <div><dt>Target</dt><dd id="target">—</dd></div>
+              <div><dt>Attempt</dt><dd id="attempt">—</dd></div>
+              <div><dt>Recent best</dt><dd id="best">—</dd></div>
+            </dl>
+            <p class="hint" id="activity"></p>
+          </section>
+          <section>
+            <h2>Recent attempts</h2>
+            <ol id="results" class="scroll history"></ol>
+          </section>
+          <details class="panel">
+            <summary>Performance</summary>
+            <dl id="metrics" class="stats"></dl>
+          </details>
+        </div>
+        <aside class="column">
+          <section>
+            <h2>Coach the bot</h2>
+            <p>Give feedback during or between attempts. Gameplay and learning run locally.</p>
+            <form id="coach">
+              <div class="row">
+                <input id="instruction" aria-label="Instruction" required maxlength="500" placeholder="Try jumping later" disabled>
+                <button class="primary" id="send" disabled>Send</button>
+              </div>
+              <div class="row examples" aria-label="Example instructions">
+                <button type="button">Jump later</button>
+                <button type="button">Obstacles get faster</button>
+                <button type="button">Explain why you failed</button>
+              </div>
+            </form>
+            <p id="message" role="status" hidden></p>
+            <p id="assist" class="alert" hidden>Play stopped for assistance. Review the last result and send a correction before trying again.</p>
+          </section>
+          <section>
+            <h2>Strategy</h2>
+            <p id="strategy"></p>
+            <h3>Recent decisions</h3>
+            <ol id="decisions" class="scroll"></ol>
+          </section>
+          <section>
+            <div class="row">
+              <h2>Saved knowledge</h2>
+              <button type="button" class="minor" id="reset" disabled>Reset</button>
+            </div>
+            <ol id="knowledge" class="scroll"></ol>
+          </section>
+        </aside>
+      </div>
+      <details class="panel" id="cloud">
+        <summary>Optional AI review <span id="usage"></span></summary>
+        <div class="row">
+          <p>One paid review sends gameplay measurements to the selected provider. Set limits and credentials in <code>.env.coach</code> using <code>.env.example</code>, then restart the server.</p>
+          <button type="button" id="toggle-ai" disabled>Pause AI</button>
+        </div>
+        <div id="providers"></div>
+        <p>Application estimates include reserved costs for pending or failed calls. Your provider determines final billing and may charge more.</p>
+      </details>
+    </main>
+  </body>
+</html>

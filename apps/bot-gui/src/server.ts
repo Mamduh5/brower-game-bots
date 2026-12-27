@@ -9,6 +9,7 @@ import { BotRunManager, discoverScreenshotPaths } from "./live-runner.js";
 import { DesktopManager } from "./desktop-manager.js";
 import { DesktopRecordingManager } from "./desktop-recording-manager.js";
 import { isLocalDesktopRequest } from "./desktop-security.js";
+import { CoachManager } from "./coach-manager.js";
 import {
   discoverCatAndDogSummaries,
   getSummaryRelativePathForRun,
@@ -27,6 +28,7 @@ const options = parseServerOptions(process.argv.slice(2));
 const botRunManager = new BotRunManager(repoRoot);
 const desktopManager = new DesktopManager(repoRoot);
 const recordingManager = new DesktopRecordingManager(repoRoot, desktopManager);
+const coach = new CoachManager(repoRoot);
 
 const canonicalRoot = realpathSync(repoRoot);
 const repositoryId = createHash("sha256").update(process.platform === "win32" ? canonicalRoot.toLowerCase() : canonicalRoot).digest("hex");
@@ -50,7 +52,7 @@ async function shutdown(exitCode: number): Promise<void> {
   const deadline = setTimeout(() => process.exit(exitCode || 1), 15000);
   const nativeDeadline = setTimeout(() => { void closeWindowsDesktopSessions(); }, 6000);
   try {
-    await Promise.allSettled([botRunManager.close(), (async () => {
+    await Promise.allSettled([coach.close(), botRunManager.close(), (async () => {
       try { await recordingManager.close(); }
       finally { await desktopManager.close(); }
     })()]);
@@ -115,7 +117,7 @@ server.on("error", (error: NodeJS.ErrnoException) => {
 
 server.listen(options.port, options.host, () => {
   const hostForUrl = options.host === "0.0.0.0" ? "localhost" : options.host;
-  process.stdout.write(`Cat-and-Dog bot GUI listening at http://${hostForUrl}:${options.port}\n`);
+  process.stdout.write(`Browser Game Bots listening at http://${hostForUrl}:${options.port}\n`);
 });
 
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -125,6 +127,22 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
   if (request.method === "GET" && requestUrl.pathname === identityPath) {
     response.setHeader("cache-control", "no-store");
     sendJson(response, 200, { app: "bot-gui", repositoryId });
+    return;
+  }
+
+  if (requestUrl.pathname.startsWith("/api/coach/")) {
+    if (!isLocalDesktopRequest(request)) { sendJson(response, 403, { error: "Coach requires same-origin localhost." }); return; }
+    response.setHeader("cache-control", "no-store");
+    const action = requestUrl.pathname.slice("/api/coach/".length);
+    if (request.method === "GET" && action === "state") sendJson(response, 200, coach.state());
+    else if (request.method === "GET" && action === "frame") {
+      response.statusCode = coach.frame ? 200 : 204;
+      response.setHeader("content-type", "image/png");
+      response.end(coach.frame);
+    } else if (request.method === "POST" && action === "control") {
+      try { sendJson(response, 200, await coach.control(await readRequestJson(request))); }
+      catch (error) { sendJson(response, 400, { error: error instanceof Error && !(error instanceof SyntaxError) ? error.message : "Invalid command." }); }
+    } else sendJson(response, 404, { error: "Unknown coach operation." });
     return;
   }
 
@@ -303,7 +321,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     return;
   }
 
-  const staticPath = requestUrl.pathname === "/" ? "index.html" : requestUrl.pathname.slice(1);
+  const staticPath = requestUrl.pathname === "/" ? "coach.html" : requestUrl.pathname.slice(1);
   await sendStaticFile(response, staticPath);
 }
 

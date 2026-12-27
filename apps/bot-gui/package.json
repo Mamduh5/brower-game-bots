@@ -12,6 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@game-bots/chrome-dino": "workspace:*",
+    "@game-bots/environment-playwright": "workspace:*",
     "zod": "^3.24.2",
     "sql.js": "^1.13.0",
     "@game-bots/agent-player": "workspace:*",

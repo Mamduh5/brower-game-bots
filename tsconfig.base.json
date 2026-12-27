@@ -19,6 +19,7 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
    "paths": {
+      "@game-bots/chrome-dino": ["./games/chrome-dino/src/index.ts"],
       "@game-bots/contracts": ["./packages/contracts/src/index.ts"],
       "@game-bots/config": ["./packages/config/src/index.ts"],
       "@game-bots/logging": ["./packages/logging/src/index.ts"],
