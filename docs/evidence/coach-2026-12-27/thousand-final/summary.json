@@ -1,0 +1,745 @@
+{
+  "objective": "Play Chrome Dino and reach 1000 points.",
+  "target": 1000,
+  "limits": {
+    "attempts": 5,
+    "seconds": 90,
+    "actions": 120
+  },
+  "strategy": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "arcs": [
+    {
+      "flight": 590,
+      "apex": 294,
+      "lift": 89,
+      "speed": 0
+    },
+    {
+      "flight": 595,
+      "apex": 295,
+      "lift": 89,
+      "speed": 0.35
+    },
+    {
+      "flight": 598,
+      "apex": 290,
+      "lift": 90,
+      "speed": 0.37
+    },
+    {
+      "flight": 538,
+      "apex": 227,
+      "lift": 86,
+      "speed": 0.37
+    },
+    {
+      "flight": 626,
+      "apex": 285,
+      "lift": 90,
+      "speed": 0.353
+    },
+    {
+      "flight": 630,
+      "apex": 274,
+      "lift": 95,
+      "speed": 0.403
+    },
+    {
+      "flight": 576,
+      "apex": 283,
+      "lift": 90,
+      "speed": 0.405
+    },
+    {
+      "flight": 625,
+      "apex": 300,
+      "lift": 90,
+      "speed": 0.447
+    },
+    {
+      "flight": 615,
+      "apex": 298,
+      "lift": 90,
+      "speed": 0.413
+    },
+    {
+      "flight": 594,
+      "apex": 298,
+      "lift": 90,
+      "speed": 0.441
+    },
+    {
+      "flight": 581,
+      "apex": 287,
+      "lift": 91,
+      "speed": 0.404
+    },
+    {
+      "flight": 610,
+      "apex": 284,
+      "lift": 91,
+      "speed": 0.416
+    },
+    {
+      "flight": 592,
+      "apex": 296,
+      "lift": 90,
+      "speed": 0.482
+    },
+    {
+      "flight": 615,
+      "apex": 300,
+      "lift": 92,
+      "speed": 0.506
+    },
+    {
+      "flight": 599,
+      "apex": 293,
+      "lift": 92,
+      "speed": 0.5
+    },
+    {
+      "flight": 585,
+      "apex": 292,
+      "lift": 92,
+      "speed": 0.521
+    },
+    {
+      "flight": 627,
+      "apex": 298,
+      "lift": 93,
+      "speed": 0.511
+    },
+    {
+      "flight": 604,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.492
+    },
+    {
+      "flight": 573,
+      "apex": 273,
+      "lift": 87,
+      "speed": 0
+    },
+    {
+      "flight": 577,
+      "apex": 266,
+      "lift": 89,
+      "speed": 0.35
+    },
+    {
+      "flight": 608,
+      "apex": 296,
+      "lift": 90,
+      "speed": 0.363
+    },
+    {
+      "flight": 595,
+      "apex": 286,
+      "lift": 91,
+      "speed": 0.348
+    },
+    {
+      "flight": 599,
+      "apex": 288,
+      "lift": 91,
+      "speed": 0.399
+    },
+    {
+      "flight": 582,
+      "apex": 288,
+      "lift": 91,
+      "speed": 0.393
+    },
+    {
+      "flight": 595,
+      "apex": 286,
+      "lift": 91,
+      "speed": 0.405
+    },
+    {
+      "flight": 598,
+      "apex": 287,
+      "lift": 92,
+      "speed": 0.449
+    },
+    {
+      "flight": 581,
+      "apex": 283,
+      "lift": 89,
+      "speed": 0.452
+    },
+    {
+      "flight": 612,
+      "apex": 284,
+      "lift": 92,
+      "speed": 0.409
+    },
+    {
+      "flight": 604,
+      "apex": 286,
+      "lift": 92,
+      "speed": 0.453
+    },
+    {
+      "flight": 572,
+      "apex": 277,
+      "lift": 86,
+      "speed": 0.443
+    },
+    {
+      "flight": 612,
+      "apex": 286,
+      "lift": 93,
+      "speed": 0.455
+    },
+    {
+      "flight": 611,
+      "apex": 300,
+      "lift": 92,
+      "speed": 0.511
+    },
+    {
+      "flight": 604,
+      "apex": 288,
+      "lift": 92,
+      "speed": 0.488
+    },
+    {
+      "flight": 603,
+      "apex": 279,
+      "lift": 93,
+      "speed": 0.546
+    },
+    {
+      "flight": 610,
+      "apex": 286,
+      "lift": 93,
+      "speed": 0.448
+    },
+    {
+      "flight": 603,
+      "apex": 290,
+      "lift": 92,
+      "speed": 0.5
+    },
+    {
+      "flight": 601,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.484
+    },
+    {
+      "flight": 598,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.502
+    },
+    {
+      "flight": 600,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.515
+    },
+    {
+      "flight": 567,
+      "apex": 276,
+      "lift": 87,
+      "speed": 0.511
+    },
+    {
+      "flight": 568,
+      "apex": 274,
+      "lift": 87,
+      "speed": 0.515
+    },
+    {
+      "flight": 571,
+      "apex": 275,
+      "lift": 87,
+      "speed": 0.598
+    },
+    {
+      "flight": 597,
+      "apex": 286,
+      "lift": 93,
+      "speed": 0.581
+    },
+    {
+      "flight": 581,
+      "apex": 271,
+      "lift": 87,
+      "speed": 0.531
+    },
+    {
+      "flight": 596,
+      "apex": 283,
+      "lift": 93,
+      "speed": 0.573
+    },
+    {
+      "flight": 575,
+      "apex": 283,
+      "lift": 87,
+      "speed": 0.635
+    },
+    {
+      "flight": 570,
+      "apex": 259,
+      "lift": 87,
+      "speed": 0.634
+    },
+    {
+      "flight": 599,
+      "apex": 288,
+      "lift": 93,
+      "speed": 0.711
+    },
+    {
+      "flight": 583,
+      "apex": 272,
+      "lift": 89,
+      "speed": 0.637
+    },
+    {
+      "flight": 558,
+      "apex": 260,
+      "lift": 88,
+      "speed": 0.637
+    },
+    {
+      "flight": 567,
+      "apex": 274,
+      "lift": 87,
+      "speed": 0.551
+    },
+    {
+      "flight": 566,
+      "apex": 270,
+      "lift": 87,
+      "speed": 0.652
+    },
+    {
+      "flight": 569,
+      "apex": 259,
+      "lift": 87,
+      "speed": 0.687
+    },
+    {
+      "flight": 568,
+      "apex": 257,
+      "lift": 88,
+      "speed": 0.694
+    },
+    {
+      "flight": 567,
+      "apex": 273,
+      "lift": 87,
+      "speed": 0.653
+    },
+    {
+      "flight": 569,
+      "apex": 272,
+      "lift": 87,
+      "speed": 0.681
+    },
+    {
+      "flight": 571,
+      "apex": 261,
+      "lift": 88,
+      "speed": 0.703
+    },
+    {
+      "flight": 569,
+      "apex": 274,
+      "lift": 88,
+      "speed": 0.636
+    },
+    {
+      "flight": 580,
+      "apex": 271,
+      "lift": 88,
+      "speed": 0.634
+    },
+    {
+      "flight": 568,
+      "apex": 272,
+      "lift": 89,
+      "speed": 0.678
+    },
+    {
+      "flight": 573,
+      "apex": 276,
+      "lift": 88,
+      "speed": 0.684
+    },
+    {
+      "flight": 570,
+      "apex": 274,
+      "lift": 89,
+      "speed": 0.706
+    },
+    {
+      "flight": 577,
+      "apex": 268,
+      "lift": 89,
+      "speed": 0.784
+    },
+    {
+      "flight": 599,
+      "apex": 270,
+      "lift": 89,
+      "speed": 0.669
+    },
+    {
+      "flight": 582,
+      "apex": 272,
+      "lift": 87,
+      "speed": 0.684
+    },
+    {
+      "flight": 570,
+      "apex": 273,
+      "lift": 88,
+      "speed": 0.633
+    },
+    {
+      "flight": 566,
+      "apex": 271,
+      "lift": 89,
+      "speed": 0.772
+    },
+    {
+      "flight": 575,
+      "apex": 278,
+      "lift": 89,
+      "speed": 0.738
+    },
+    {
+      "flight": 564,
+      "apex": 270,
+      "lift": 89,
+      "speed": 0.746
+    },
+    {
+      "flight": 571,
+      "apex": 271,
+      "lift": 89,
+      "speed": 0.836
+    },
+    {
+      "flight": 569,
+      "apex": 273,
+      "lift": 89,
+      "speed": 0.684
+    },
+    {
+      "flight": 567,
+      "apex": 270,
+      "lift": 89,
+      "speed": 0.759
+    },
+    {
+      "flight": 583,
+      "apex": 283,
+      "lift": 89,
+      "speed": 0.728
+    },
+    {
+      "flight": 548,
+      "apex": 251,
+      "lift": 89,
+      "speed": 0.698
+    },
+    {
+      "flight": 565,
+      "apex": 253,
+      "lift": 87,
+      "speed": 0.783
+    },
+    {
+      "flight": 579,
+      "apex": 282,
+      "lift": 88,
+      "speed": 0.764
+    },
+    {
+      "flight": 583,
+      "apex": 305,
+      "lift": 89,
+      "speed": 0.721
+    },
+    {
+      "flight": 569,
+      "apex": 272,
+      "lift": 89,
+      "speed": 0.697
+    },
+    {
+      "flight": 570,
+      "apex": 259,
+      "lift": 89,
+      "speed": 0.77
+    }
+  ],
+  "build": {
+    "packages/agent-player/dist/coach/leap.js": "06c97ad58bb2b4f4e6b3f171f5fd6d2f3c7fb87a7a49fab2ba2827d762d702bb",
+    "packages/agent-player/dist/coach/instructions.js": "b41bc846b9dcf0848772280bdaa971a4c3141143b21086ce3b7162180141e687",
+    "games/chrome-dino/dist/index.js": "e36b2b9ca86475899657345ca73cc88deb0869e2deb78d469cdae1bdc7518166",
+    "games/chrome-dino/dist/score.js": "269d862f1122537904d7ff8f497de4a1f8743134e776100401922510b1f1998e",
+    "packages/environment-playwright/dist/visual-session.js": "7ec24273453e76277448550d34a10411c6b3436df6d4985ad16837ec584481dc",
+    "apps/bot-gui/dist/coach-attempt.js": "022d0504beb49685d26eb99598ed844aa1c31eadc51411354759ebe419fe2b0c",
+    "apps/bot-gui/dist/coach-memory.js": "ab9c8f19567605fea219fc0bc58f39d75bdf0aab842a53b214d836652afe98f5",
+    "scripts/coach-validate.mjs": "e0ef87f99d5d87ce373ffa6b09ef29faec71a8894f7db347927cd3ec8b01ad5d",
+    "scripts/coach-resources.mjs": "8ba4cd845a9ef0c6527d49fb76061c969df6de02fb3f276ba5dd237c792e5060"
+  },
+  "node": "v22.23.1",
+  "startedAt": "2026-12-27T16:45:28.932Z",
+  "sampleCounters": false,
+  "runs": [
+    {
+      "number": 1,
+      "outcome": "collision",
+      "score": 967,
+      "id": "49caedf8-a414-4614-9e2f-29d901ed2d6d",
+      "reason": "Game over observed (lead 65 ms, 23×47 px, lift 21 px). Hypothesis — takeoff may have been late.",
+      "seconds": 67.63,
+      "actions": 59,
+      "metrics": {
+        "frames": 1943,
+        "hz": 29.6,
+        "observationP95Ms": 8.55,
+        "perceptionP95Ms": 2.05,
+        "decisionP95Ms": 0.15,
+        "dispatchP95Ms": 2.26,
+        "observationToActionP95Ms": 8.41,
+        "intervalP95Ms": 45.91,
+        "stale": 1,
+        "replaced": 0,
+        "missedWindows": 1,
+        "playerLost": 1,
+        "lowContrastFrames": 35,
+        "startupInputMs": 731,
+        "nodeCpuPercent": 17.88,
+        "nodePeakMiB": 114.13
+      },
+      "resources": {
+        "browserCpuSeconds": 36.432106,
+        "gpuProcessCpuSeconds": 15.84231,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "8a8fc467ff40f44443ea2fc1defb92bd1fa3c97efd4f75f815e00c94ba8f9756",
+        "end.png": "8a67a3524e3a8566ce85681a8a64c13031ea1432988f6214a60538b8cad9293b"
+      },
+      "counters": {
+        "sampledPids": 0,
+        "memorySamples": 0,
+        "peakWorkingSetMiB": null,
+        "gpuSamples": 0,
+        "meanBusiestEnginePct": null,
+        "peakBusiestEnginePct": null,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 2,
+      "outcome": "collision",
+      "score": 704,
+      "id": "2c0a38ed-d469-41c0-8b63-59cc0473c049",
+      "reason": "Game over observed (lead 32 ms, 42×30 px, lift 0 px). Hypothesis — takeoff may have been late.",
+      "seconds": 53.31,
+      "actions": 43,
+      "metrics": {
+        "frames": 1552,
+        "hz": 29.86,
+        "observationP95Ms": 15.42,
+        "perceptionP95Ms": 2.54,
+        "decisionP95Ms": 0.14,
+        "dispatchP95Ms": 2.74,
+        "observationToActionP95Ms": 24.1,
+        "intervalP95Ms": 45.7,
+        "stale": 2,
+        "replaced": 3,
+        "missedWindows": 1,
+        "playerLost": 0,
+        "lowContrastFrames": 0,
+        "startupInputMs": 80,
+        "nodeCpuPercent": 19.9,
+        "nodePeakMiB": 113.19
+      },
+      "resources": {
+        "browserCpuSeconds": 32.372349,
+        "gpuProcessCpuSeconds": 13.967689,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "9a7918a930341dc1ffabc69f2ecd3b8f6b1123f577fde6d403fa8dcb100f6f6c",
+        "end.png": "28e7a073493566c24d5dfe8b14861f0c9372cd36731c9afa3844e17b8440f841"
+      },
+      "counters": {
+        "sampledPids": 0,
+        "memorySamples": 0,
+        "peakWorkingSetMiB": null,
+        "gpuSamples": 0,
+        "meanBusiestEnginePct": null,
+        "peakBusiestEnginePct": null,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 3,
+      "outcome": "goal",
+      "score": 1000,
+      "id": "9c06a7ea-5538-42c6-b79a-d6cf319867f9",
+      "reason": "Two visible counter readings confirmed at least 1000 points.",
+      "seconds": 68.77,
+      "actions": 61,
+      "metrics": {
+        "frames": 2001,
+        "hz": 29.63,
+        "observationP95Ms": 8.55,
+        "perceptionP95Ms": 1.88,
+        "decisionP95Ms": 0.13,
+        "dispatchP95Ms": 1.96,
+        "observationToActionP95Ms": 10.91,
+        "intervalP95Ms": 45.85,
+        "stale": 1,
+        "replaced": 0,
+        "missedWindows": 0,
+        "playerLost": 2,
+        "lowContrastFrames": 36,
+        "startupInputMs": 58,
+        "nodeCpuPercent": 15.86,
+        "nodePeakMiB": 119.2
+      },
+      "resources": {
+        "browserCpuSeconds": 37.819915,
+        "gpuProcessCpuSeconds": 16.482798,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "1c7fdddd42a3e38e39a759f0402c40507cfdb469ab5b21829d90d5b26045f73d",
+        "threshold.png": "25de94514ab988b608772edada2ec85bd8b0b442f0dec116a11bb3630450a355",
+        "end.png": "c60741d6434c1a2a827f82c01a9ce997a3aa6a4352f566661d16196384187b5a"
+      },
+      "counters": {
+        "sampledPids": 0,
+        "memorySamples": 0,
+        "peakWorkingSetMiB": null,
+        "gpuSamples": 0,
+        "meanBusiestEnginePct": null,
+        "peakBusiestEnginePct": null,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 4,
+      "outcome": "goal",
+      "score": 1000,
+      "id": "dffcbbef-375e-411c-8d05-be06bc25a793",
+      "reason": "Two visible counter readings confirmed at least 1000 points.",
+      "seconds": 68.77,
+      "actions": 58,
+      "metrics": {
+        "frames": 2000,
+        "hz": 29.61,
+        "observationP95Ms": 9.45,
+        "perceptionP95Ms": 2.09,
+        "decisionP95Ms": 0.13,
+        "dispatchP95Ms": 2.36,
+        "observationToActionP95Ms": 16.78,
+        "intervalP95Ms": 45.64,
+        "stale": 2,
+        "replaced": 0,
+        "missedWindows": 1,
+        "playerLost": 1,
+        "lowContrastFrames": 35,
+        "startupInputMs": 60,
+        "nodeCpuPercent": 15.38,
+        "nodePeakMiB": 115.57
+      },
+      "resources": {
+        "browserCpuSeconds": 38.706861,
+        "gpuProcessCpuSeconds": 16.898305,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "0dcb62cfc598568c593abf56cd2bb4a35f57e4c665f39f7058dadba673452254",
+        "threshold.png": "5f05ec5f7ee944f3043bc64487666d5a78d8d1bf8f8381b5087a0fc3805ec30e",
+        "end.png": "c7fcf4741bdf8f91f28e5212c7fd7d9cba6517f874543224adc626a7b912208e"
+      },
+      "counters": {
+        "sampledPids": 0,
+        "memorySamples": 0,
+        "peakWorkingSetMiB": null,
+        "gpuSamples": 0,
+        "meanBusiestEnginePct": null,
+        "peakBusiestEnginePct": null,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    },
+    {
+      "number": 5,
+      "outcome": "goal",
+      "score": 1000,
+      "id": "35af219e-5e78-4482-a406-bb56eef39a94",
+      "reason": "Two visible counter readings confirmed at least 1000 points.",
+      "seconds": 68.85,
+      "actions": 64,
+      "metrics": {
+        "frames": 1996,
+        "hz": 29.55,
+        "observationP95Ms": 13.49,
+        "perceptionP95Ms": 2.24,
+        "decisionP95Ms": 0.14,
+        "dispatchP95Ms": 4.09,
+        "observationToActionP95Ms": 18.7,
+        "intervalP95Ms": 45.67,
+        "stale": 4,
+        "replaced": 0,
+        "missedWindows": 0,
+        "playerLost": 1,
+        "lowContrastFrames": 35,
+        "startupInputMs": 58,
+        "nodeCpuPercent": 15.36,
+        "nodePeakMiB": 119.03
+      },
+      "resources": {
+        "browserCpuSeconds": 42.067913000000004,
+        "gpuProcessCpuSeconds": 18.36461,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+      },
+      "browser": "147.0.7727.15",
+      "files": {
+        "attempt.json": "a83f8f476f0a261636f095d0bf5079ccf322d84afd1c2ba72550c7dd77b672f0",
+        "threshold.png": "897909532c15bcf3ea213a76625db9ea2ff216ae1f73432c68972d1f5517cfff",
+        "end.png": "d77fba09a18ae75668066294a114b7d7b6b24971af561a88e477c11cd5570eba"
+      },
+      "counters": {
+        "sampledPids": 0,
+        "memorySamples": 0,
+        "peakWorkingSetMiB": null,
+        "gpuSamples": 0,
+        "meanBusiestEnginePct": null,
+        "peakBusiestEnginePct": null,
+        "note": "Initial Chrome PIDs only. Summed working sets may double-count shared pages. GPU is the busiest engine per sample. Null means unavailable."
+      }
+    }
+  ],
+  "wins": 3,
+  "passed": true
+}

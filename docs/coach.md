@@ -45,4 +45,10 @@ The [earlier timing study](../DINO_VISUAL_TIMING_HANDOFF_2026-12-27.md) failed o
 * `apps/bot-gui/src/coach-attempt.ts` owns the safety limits, time checks, evidence and score gate. The manager accepts corrections during play. The memory store retains successful checkpoints, experimental proposals, observations and unsuccessful outcomes separately. Collision analysis proposes bounded changes based on ascent or descent and timing. Repeated failures prompt a different experiment. AI can select only a known correction. It gets no filesystem, browser, code execution or input handle.
 * A second side-scroller could supply another detector, controls, completion gate and isolated game record while reusing trajectory estimation. Other genres need appropriate observation and action models and a corresponding bounded learner. Extending the target allowlist requires reviewing ownership and permitted inputs. The existing desktop runner already handles held, overlapping and mouse input for compatible workflows. Those actions are outside the Dino policy. No cross-game performance has been established.
 
-See [measured results and limitations](coach-validation.md).
+## Repeating the 1,000-point challenge
+
+Enter “Reach 1,000 points” to play with the current book. The coach measures each new approach. After a brief gap it keeps the old track only if a fresh sighting matches the expected motion. Recent delays can move a jump earlier by up to one sampling interval within the estimated clearance window. A sparse flight can confirm a landing without contributing an unreliable duration to memory.
+
+For five independent games, run `pnpm coach:validate --target=1000`. Add `--no-counters` to skip the optional Windows working set and GPU sampler. Both modes keep the coach's own timings and start each game with the same snapshot of local learning. The validator leaves that book unchanged. A clean checkout starts without local experience. After building, `node scripts/coach-check.mjs` verifies the archived results including failed attempts.
+
+See the [300-point validation](coach-validation.md) and [1,000-point results](coach-1000.md).

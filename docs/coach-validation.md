@@ -1,6 +1,6 @@
 # Chrome Dino gameplay record · 27 December 2026
 
-**The final build reached 300 in five of five independent runs.** The requested minimum was three. Both batches used the same saved policy. This is evidence for one calibrated game on one machine.
+**The 300-point milestone build reached 300 in five of five independent runs.** The requested minimum was three. Both batches used the same saved policy. This is evidence for one calibrated game on one machine. The [subsequent 1,000-point campaign](coach-1000.md) has a separate record.
 
 ## Final validation
 
@@ -53,7 +53,7 @@ A separate, uninterrupted three-attempt experiment used the corrected counter an
 
 The three games missed the player silhouette in 35, 0 and 35 frames respectively. The timing changes alone did not resolve the transition near 700. A synthetic contrast test reproduced the tracking failure. A subsequent software change made the foreground threshold relative to the player band, independently of score verification. It also corrected the recovery path after two unverified Space inputs. These engineering fixes are separate from the learner's changes between attempts.
 
-An additional [fresh attempt](evidence/coach-2026-12-27/learning/contrast.json) encountered 35 [low-contrast frames](evidence/coach-2026-12-27/learning/transition.png) and lost the player in one frame. It [collided at 734](evidence/coach-2026-12-27/learning/contrast-end.png) with 52 ms estimated lead. The stretch objective was not met. Different obstacle sequences prevent attributing that score difference to the detector alone. Resolving closely spaced crossings and missed opportunities at late-game speeds remains open.
+An additional [fresh attempt](evidence/coach-2026-12-27/learning/contrast.json) encountered 35 [low-contrast frames](evidence/coach-2026-12-27/learning/transition.png) and lost the player in one frame. It [collided at 734](evidence/coach-2026-12-27/learning/contrast-end.png) with 52 ms estimated lead. Different obstacle sequences prevent attributing that score difference to the detector alone. The coach later [reached 1,000 with the saved 300-point experience](coach-1000.md).
 
 ## Test and provider coverage
 

@@ -6,7 +6,7 @@ Use Node 22.13+ and pnpm 10. Install with `pnpm install --frozen-lockfile` and `
 
 Open [Game coach](http://127.0.0.1:5178/), enter “Play this game and reach 300 points” and select **Start bot**. No demonstrations, desktop setup or API keys are needed. Give corrections while watching the live game. **Stop** or F8 on the focused coach page ends play. Closing the tab alone leaves the bounded session running.
 
-Read the [coach guide](docs/coach.md), [gameplay evidence](docs/coach-validation.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
+Read the [coach guide](docs/coach.md), [300-point validation](docs/coach-validation.md), [1,000-point results and failures](docs/coach-1000.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
 
 ## Existing agents
 

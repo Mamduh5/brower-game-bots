@@ -1,0 +1,1485 @@
+{
+  "id": "99215b45-0266-4060-acb0-07e0e118eac9",
+  "score": 201,
+  "outcome": "collision",
+  "reason": "Game over observed (lead 240 ms, 15×32 px, lift 5 px). Hypothesis — descent may have clipped the trailing edge.",
+  "actions": 13,
+  "seconds": 23.84,
+  "metrics": {
+    "frames": 955,
+    "hz": 49.01,
+    "observationP95Ms": 34.76,
+    "perceptionP95Ms": 10.37,
+    "decisionP95Ms": 0.25,
+    "dispatchP95Ms": 108.54,
+    "observationToActionP95Ms": 201.1,
+    "intervalP95Ms": 33.73,
+    "stale": 46,
+    "replaced": 3,
+    "missedWindows": 1,
+    "playerLost": 0,
+    "lowContrastFrames": 0,
+    "startupInputMs": 732,
+    "nodeCpuPercent": 60.59,
+    "nodePeakMiB": 113.75
+  },
+  "startedAt": "2026-12-27T16:32:03.379Z",
+  "browser": "147.0.7727.15",
+  "resources": {
+    "browserCpuSeconds": 23.495715,
+    "gpuProcessCpuSeconds": 7.212403,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+  },
+  "initialTarget": 1000,
+  "target": 1000,
+  "limits": {
+    "attempts": 5,
+    "seconds": 90,
+    "actions": 120
+  },
+  "initial": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "strategy": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "priorArcs": 79,
+  "learned": [
+    {
+      "flight": 624,
+      "apex": 301,
+      "lift": 92,
+      "speed": 0
+    },
+    {
+      "flight": 609,
+      "apex": 299,
+      "lift": 89,
+      "speed": 0.341
+    },
+    {
+      "flight": 639,
+      "apex": 373,
+      "lift": 95,
+      "speed": 0.371
+    },
+    {
+      "flight": 610,
+      "apex": 286,
+      "lift": 90,
+      "speed": 0.353
+    },
+    {
+      "flight": 608,
+      "apex": 313,
+      "lift": 90,
+      "speed": 0.385
+    },
+    {
+      "flight": 601,
+      "apex": 294,
+      "lift": 89,
+      "speed": 0.374
+    },
+    {
+      "flight": 594,
+      "apex": 300,
+      "lift": 89,
+      "speed": 0.427
+    },
+    {
+      "flight": 592,
+      "apex": 281,
+      "lift": 92,
+      "speed": 0.413
+    },
+    {
+      "flight": 620,
+      "apex": 330,
+      "lift": 91,
+      "speed": 0.417
+    },
+    {
+      "flight": 609,
+      "apex": 303,
+      "lift": 91,
+      "speed": 0.454
+    },
+    {
+      "flight": 618,
+      "apex": 314,
+      "lift": 90,
+      "speed": 0.436
+    },
+    {
+      "flight": 852,
+      "apex": 296,
+      "lift": 91,
+      "speed": 0.469
+    }
+  ],
+  "cleared": 11,
+  "candidate": {
+    "biasMs": -20,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "counter": [],
+  "trace": [
+    {
+      "at": 1079.46,
+      "score": null,
+      "type": "release"
+    },
+    {
+      "at": 5984.99,
+      "score": 44,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 23,
+        "height": 47,
+        "gap": 80,
+        "nextGap": null,
+        "pxPerSecond": 341,
+        "leadMs": 234,
+        "desiredMs": 202,
+        "riseMs": 88,
+        "latestMs": 315,
+        "flightMs": 595,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 624,
+      "ageMs": 28.01,
+      "dispatchMs": 9.21
+    },
+    {
+      "at": 6363.24,
+      "score": 48,
+      "type": "release"
+    },
+    {
+      "at": 7095.33,
+      "score": 55,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 23,
+        "height": 47,
+        "gap": 81,
+        "nextGap": 290,
+        "pxPerSecond": 371,
+        "leadMs": 218,
+        "desiredMs": 210,
+        "riseMs": 89,
+        "latestMs": 330,
+        "flightMs": 595,
+        "biasMs": 0,
+        "observations": 12
+      },
+      "flightWithoutMemoryMs": 624,
+      "ageMs": 10.67,
+      "dispatchMs": 1.66
+    },
+    {
+      "at": 7544.15,
+      "score": 59,
+      "type": "release"
+    },
+    {
+      "at": 7932.6,
+      "score": 64,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 49,
+        "height": 32,
+        "gap": 65,
+        "nextGap": null,
+        "pxPerSecond": 353,
+        "leadMs": 184,
+        "desiredMs": 169,
+        "riseMs": 57,
+        "latestMs": 281,
+        "flightMs": 595,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 624,
+      "ageMs": 14.4,
+      "dispatchMs": 9.35
+    },
+    {
+      "at": 8304.06,
+      "score": 67,
+      "type": "release"
+    },
+    {
+      "at": 9343.31,
+      "score": 78,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 32,
+        "height": 32,
+        "gap": 86,
+        "nextGap": null,
+        "pxPerSecond": 385,
+        "leadMs": 223,
+        "desiredMs": 203,
+        "riseMs": 56,
+        "latestMs": 351,
+        "flightMs": 598,
+        "biasMs": 0,
+        "observations": 12
+      },
+      "flightWithoutMemoryMs": 624,
+      "ageMs": 8.69,
+      "dispatchMs": 3.79
+    },
+    {
+      "at": 9714.52,
+      "score": 82,
+      "type": "release"
+    },
+    {
+      "at": 10501.74,
+      "score": 90,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 73,
+        "height": 47,
+        "gap": 61,
+        "nextGap": null,
+        "pxPerSecond": 374,
+        "leadMs": 163,
+        "desiredMs": 149,
+        "riseMs": 90,
+        "latestMs": 208,
+        "flightMs": 608,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 610,
+      "ageMs": 13.26,
+      "dispatchMs": 4.2
+    },
+    {
+      "at": 10857.7,
+      "score": 94,
+      "type": "release"
+    },
+    {
+      "at": 11961.23,
+      "score": 100,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 15,
+        "height": 32,
+        "gap": 102,
+        "nextGap": 312,
+        "pxPerSecond": 427,
+        "leadMs": 239,
+        "desiredMs": 237,
+        "riseMs": 56,
+        "latestMs": 417,
+        "flightMs": 610,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 610,
+      "ageMs": 14.77,
+      "dispatchMs": 10.74
+    },
+    {
+      "at": 12333.6,
+      "score": 100,
+      "type": "release"
+    },
+    {
+      "at": 12741.06,
+      "score": 100,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 48,
+        "height": 47,
+        "gap": 91,
+        "nextGap": null,
+        "pxPerSecond": 413,
+        "leadMs": 220,
+        "desiredMs": 192,
+        "riseMs": 87,
+        "latestMs": 298,
+        "flightMs": 610,
+        "biasMs": 0,
+        "observations": 12
+      },
+      "flightWithoutMemoryMs": 609,
+      "ageMs": 22.94,
+      "dispatchMs": 16.92
+    },
+    {
+      "at": 13109.42,
+      "score": 100,
+      "type": "release"
+    },
+    {
+      "at": 14136.26,
+      "score": 130,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 32,
+        "height": 32,
+        "gap": 98,
+        "nextGap": null,
+        "pxPerSecond": 417,
+        "leadMs": 235,
+        "desiredMs": 209,
+        "riseMs": 55,
+        "latestMs": 362,
+        "flightMs": 595,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 608,
+      "ageMs": 10.74,
+      "dispatchMs": 2.51
+    },
+    {
+      "at": 14493.58,
+      "score": 134,
+      "type": "release"
+    },
+    {
+      "at": 15189.4,
+      "score": 143,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 32,
+        "height": 32,
+        "gap": 111,
+        "nextGap": null,
+        "pxPerSecond": 454,
+        "leadMs": 245,
+        "desiredMs": 220,
+        "riseMs": 55,
+        "latestMs": 384,
+        "flightMs": 604,
+        "biasMs": 0,
+        "observations": 12
+      },
+      "flightWithoutMemoryMs": 608,
+      "ageMs": 14.6,
+      "dispatchMs": 6.46
+    },
+    {
+      "at": 15558.22,
+      "score": 147,
+      "type": "release"
+    },
+    {
+      "at": 16295.93,
+      "score": 155,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 73,
+        "height": 47,
+        "gap": 73,
+        "nextGap": null,
+        "pxPerSecond": 436,
+        "leadMs": 168,
+        "desiredMs": 164,
+        "riseMs": 89,
+        "latestMs": 240,
+        "flightMs": 594,
+        "biasMs": 0,
+        "observations": 10
+      },
+      "flightWithoutMemoryMs": 608,
+      "ageMs": 26.07,
+      "dispatchMs": 5.67
+    },
+    {
+      "at": 16680.33,
+      "score": 160,
+      "type": "release"
+    },
+    {
+      "at": 17777.87,
+      "score": 173,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 73,
+        "height": 47,
+        "gap": 86,
+        "nextGap": null,
+        "pxPerSecond": 469,
+        "leadMs": 183,
+        "desiredMs": 177,
+        "riseMs": 87,
+        "latestMs": 268,
+        "flightMs": 604,
+        "biasMs": 0,
+        "observations": 11
+      },
+      "flightWithoutMemoryMs": 608,
+      "ageMs": 11.13,
+      "dispatchMs": 6.73
+    },
+    {
+      "at": 18140.93,
+      "score": 178,
+      "type": "release"
+    },
+    {
+      "at": 19173.44,
+      "score": 190,
+      "type": "cross",
+      "strategy": {
+        "biasMs": 0,
+        "wideMs": 0,
+        "velocity": true,
+        "small": false,
+        "landing": false,
+        "latency": false,
+        "visual": false
+      },
+      "launch": {
+        "width": 15,
+        "height": 32,
+        "gap": 105,
+        "nextGap": 268,
+        "pxPerSecond": 437,
+        "leadMs": 240,
+        "desiredMs": 236,
+        "riseMs": 59,
+        "latestMs": 413,
+        "flightMs": 598,
+        "biasMs": 0,
+        "observations": 7
+      },
+      "flightWithoutMemoryMs": 609,
+      "ageMs": 92.56,
+      "dispatchMs": 108.54
+    },
+    {
+      "at": 19741.41,
+      "score": 196,
+      "type": "release"
+    }
+  ],
+  "beforeFailure": [
+    {
+      "at": 17085.86,
+      "age": 20.14,
+      "y": 130,
+      "x": 580,
+      "width": 73,
+      "next": null,
+      "speed": 420,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17103.63,
+      "age": 43.37,
+      "y": 130,
+      "x": 573,
+      "width": 73,
+      "next": null,
+      "speed": 409,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17116.58,
+      "age": 36.42,
+      "y": 130,
+      "x": 566,
+      "width": 73,
+      "next": null,
+      "speed": 403,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17126.37,
+      "age": 31.63,
+      "y": 130,
+      "x": 559,
+      "width": 73,
+      "next": null,
+      "speed": 410,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17162.84,
+      "age": 17.16,
+      "y": 130,
+      "x": 543,
+      "width": 73,
+      "next": null,
+      "speed": 415,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17178.72,
+      "age": 16.28,
+      "y": 130,
+      "x": 537,
+      "width": 73,
+      "next": null,
+      "speed": 430,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17194.95,
+      "age": 19.05,
+      "y": 130,
+      "x": 530,
+      "width": 73,
+      "next": null,
+      "speed": 450,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17206.23,
+      "age": 14.77,
+      "y": 130,
+      "x": 523,
+      "width": 73,
+      "next": null,
+      "speed": 455,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17226.26,
+      "age": 11.74,
+      "y": 130,
+      "x": 516,
+      "width": 73,
+      "next": null,
+      "speed": 452,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17242.56,
+      "age": 13.44,
+      "y": 130,
+      "x": 509,
+      "width": 73,
+      "next": null,
+      "speed": 452,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17258.08,
+      "age": 18.92,
+      "y": 130,
+      "x": 502,
+      "width": 73,
+      "next": null,
+      "speed": 454,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17274.91,
+      "age": 17.09,
+      "y": 130,
+      "x": 495,
+      "width": 73,
+      "next": null,
+      "speed": 449,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17289.89,
+      "age": 21.11,
+      "y": 130,
+      "x": 487,
+      "width": 73,
+      "next": null,
+      "speed": 443,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17319.53,
+      "age": 11.47,
+      "y": 130,
+      "x": 480,
+      "width": 73,
+      "next": null,
+      "speed": 419,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17335.54,
+      "age": 12.46,
+      "y": 130,
+      "x": 472,
+      "width": 73,
+      "next": null,
+      "speed": 414,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17352.42,
+      "age": 12.58,
+      "y": 130,
+      "x": 464,
+      "width": 73,
+      "next": null,
+      "speed": 412,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17368.98,
+      "age": 19.02,
+      "y": 130,
+      "x": 457,
+      "width": 73,
+      "next": null,
+      "speed": 408,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17386.53,
+      "age": 19.47,
+      "y": 130,
+      "x": 451,
+      "width": 73,
+      "next": null,
+      "speed": 402,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17400.62,
+      "age": 38.38,
+      "y": 130,
+      "x": 444,
+      "width": 73,
+      "next": null,
+      "speed": 405,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17407.53,
+      "age": 41.47,
+      "y": 130,
+      "x": 437,
+      "width": 73,
+      "next": null,
+      "speed": 414,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17424.57,
+      "age": 30.43,
+      "y": 130,
+      "x": 429,
+      "width": 73,
+      "next": null,
+      "speed": 423,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17462.62,
+      "age": 11.38,
+      "y": 130,
+      "x": 415,
+      "width": 73,
+      "next": null,
+      "speed": 439,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17478.13,
+      "age": 11.87,
+      "y": 130,
+      "x": 406,
+      "width": 73,
+      "next": null,
+      "speed": 463,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17494.3,
+      "age": 15.7,
+      "y": 130,
+      "x": 401,
+      "width": 73,
+      "next": null,
+      "speed": 457,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17510.86,
+      "age": 27.14,
+      "y": 130,
+      "x": 394,
+      "width": 73,
+      "next": null,
+      "speed": 451,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17523.43,
+      "age": 24.57,
+      "y": 130,
+      "x": 386,
+      "width": 73,
+      "next": null,
+      "speed": 453,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17542.91,
+      "age": 17.09,
+      "y": 130,
+      "x": 379,
+      "width": 73,
+      "next": null,
+      "speed": 451,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17558.23,
+      "age": 11.77,
+      "y": 130,
+      "x": 372,
+      "width": 73,
+      "next": null,
+      "speed": 449,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17574.13,
+      "age": 11.87,
+      "y": 130,
+      "x": 365,
+      "width": 73,
+      "next": null,
+      "speed": 441,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17589.7,
+      "age": 10.3,
+      "y": 130,
+      "x": 358,
+      "width": 73,
+      "next": null,
+      "speed": 433,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17619.36,
+      "age": 11.64,
+      "y": 130,
+      "x": 351,
+      "width": 73,
+      "next": null,
+      "speed": 421,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17635.6,
+      "age": 13.4,
+      "y": 130,
+      "x": 344,
+      "width": 73,
+      "next": null,
+      "speed": 411,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17652.73,
+      "age": 10.27,
+      "y": 130,
+      "x": 337,
+      "width": 73,
+      "next": null,
+      "speed": 398,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17668.16,
+      "age": 10.84,
+      "y": 130,
+      "x": 330,
+      "width": 73,
+      "next": null,
+      "speed": 396,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17683.87,
+      "age": 14.13,
+      "y": 130,
+      "x": 322,
+      "width": 73,
+      "next": null,
+      "speed": 394,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17702.73,
+      "age": 13.27,
+      "y": 130,
+      "x": 314,
+      "width": 73,
+      "next": null,
+      "speed": 392,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17715.68,
+      "age": 17.32,
+      "y": 130,
+      "x": 307,
+      "width": 73,
+      "next": null,
+      "speed": 401,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17731.14,
+      "age": 15.86,
+      "y": 130,
+      "x": 300,
+      "width": 73,
+      "next": null,
+      "speed": 410,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17746.69,
+      "age": 12.31,
+      "y": 130,
+      "x": 292,
+      "width": 73,
+      "next": null,
+      "speed": 424,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17762.6,
+      "age": 11.4,
+      "y": 130,
+      "x": 285,
+      "width": 73,
+      "next": null,
+      "speed": 442,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 17777.87,
+      "age": 11.13,
+      "y": 130,
+      "x": 277,
+      "width": 73,
+      "next": null,
+      "speed": 469,
+      "decision": "jump"
+    },
+    {
+      "at": 17794.54,
+      "age": 23.46,
+      "y": 130,
+      "x": 270,
+      "width": 73,
+      "next": null,
+      "speed": 469,
+      "decision": "Checking takeoff"
+    },
+    {
+      "at": 17807.81,
+      "age": 15.19,
+      "y": 130,
+      "x": 263,
+      "width": 73,
+      "next": null,
+      "speed": 474,
+      "decision": "Checking takeoff"
+    },
+    {
+      "at": 17825.14,
+      "age": 9.86,
+      "y": 130,
+      "x": 256,
+      "width": 73,
+      "next": null,
+      "speed": 475,
+      "decision": "Checking takeoff"
+    },
+    {
+      "at": 17841.13,
+      "age": 9.87,
+      "y": 119,
+      "x": 248,
+      "width": 73,
+      "next": null,
+      "speed": 474,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17857.57,
+      "age": 12.43,
+      "y": 110,
+      "x": 241,
+      "width": 73,
+      "next": null,
+      "speed": 470,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17873.59,
+      "age": 14.41,
+      "y": 101,
+      "x": 234,
+      "width": 73,
+      "next": null,
+      "speed": 468,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17902.28,
+      "age": 13.72,
+      "y": 92,
+      "x": 226,
+      "width": 73,
+      "next": null,
+      "speed": 445,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17919.99,
+      "age": 17.01,
+      "y": 84,
+      "x": 219,
+      "width": 73,
+      "next": null,
+      "speed": 427,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17935.48,
+      "age": 19.52,
+      "y": 76,
+      "x": 212,
+      "width": 73,
+      "next": null,
+      "speed": 416,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17955.02,
+      "age": 21.98,
+      "y": 69,
+      "x": 205,
+      "width": 73,
+      "next": null,
+      "speed": 403,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17959.14,
+      "age": 27.86,
+      "y": 62,
+      "x": 197,
+      "width": 73,
+      "next": null,
+      "speed": 413,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 17992.28,
+      "age": 22.72,
+      "y": 52,
+      "x": 195,
+      "width": 59,
+      "next": null,
+      "speed": 385,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18006.81,
+      "age": 20.19,
+      "y": 49,
+      "x": 195,
+      "width": 54,
+      "next": null,
+      "speed": 355,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18023.06,
+      "age": 21.94,
+      "y": 45,
+      "x": 195,
+      "width": 44,
+      "next": null,
+      "speed": 315,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18044.91,
+      "age": 29.09,
+      "y": 43,
+      "x": 195,
+      "width": 38,
+      "next": null,
+      "speed": 246,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18056.84,
+      "age": 22.16,
+      "y": 41,
+      "x": 195,
+      "width": 31,
+      "next": null,
+      "speed": 219,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18075.84,
+      "age": 18.16,
+      "y": 40,
+      "x": 195,
+      "width": 24,
+      "next": null,
+      "speed": 165,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18092.04,
+      "age": 18.96,
+      "y": 39,
+      "x": 195,
+      "width": 16,
+      "next": null,
+      "speed": 113,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18109.47,
+      "age": 16.53,
+      "y": 39,
+      "x": 195,
+      "width": 9,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18135.45,
+      "age": 23.55,
+      "y": 39,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18140.93,
+      "age": 30.07,
+      "y": 40,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Release after ascent"
+    },
+    {
+      "at": 18156.29,
+      "age": 82.71,
+      "y": 42,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18175.34,
+      "age": 76.66,
+      "y": 44,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18224.7,
+      "age": 64.3,
+      "y": 47,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18232.4,
+      "age": 82.6,
+      "y": 51,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18256.61,
+      "age": 66.39,
+      "y": 66,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 67,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 18647.61,
+      "age": 44.39,
+      "y": 130,
+      "x": 529,
+      "width": 15,
+      "next": null,
+      "speed": 67,
+      "decision": "Estimating approach"
+    },
+    {
+      "at": 18673.91,
+      "age": 24.09,
+      "y": 130,
+      "x": 523,
+      "width": 15,
+      "next": null,
+      "speed": 67,
+      "decision": "Estimating approach"
+    },
+    {
+      "at": 18705.92,
+      "age": 31.08,
+      "y": 130,
+      "x": 508,
+      "width": 15,
+      "next": null,
+      "speed": 67,
+      "decision": "Estimating approach"
+    },
+    {
+      "at": 18723.86,
+      "age": 37.14,
+      "y": 130,
+      "x": 499,
+      "width": 15,
+      "next": null,
+      "speed": 401,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18740.03,
+      "age": 27.97,
+      "y": 130,
+      "x": 493,
+      "width": 15,
+      "next": null,
+      "speed": 407,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18757.6,
+      "age": 49.4,
+      "y": 130,
+      "x": 486,
+      "width": 15,
+      "next": null,
+      "speed": 408,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18773,
+      "age": 42,
+      "y": 130,
+      "x": 479,
+      "width": 15,
+      "next": null,
+      "speed": 412,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18790.67,
+      "age": 41.33,
+      "y": 130,
+      "x": 470,
+      "width": 15,
+      "next": null,
+      "speed": 421,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18825.16,
+      "age": 35.84,
+      "y": 130,
+      "x": 458,
+      "width": 15,
+      "next": null,
+      "speed": 417,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18839.19,
+      "age": 37.81,
+      "y": 130,
+      "x": 450,
+      "width": 15,
+      "next": null,
+      "speed": 433,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18894.78,
+      "age": 85.22,
+      "y": 130,
+      "x": 426,
+      "width": 15,
+      "next": null,
+      "speed": 429,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 18990.08,
+      "age": 25.92,
+      "y": 130,
+      "x": 377,
+      "width": 15,
+      "next": 645,
+      "speed": 487,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 19006.89,
+      "age": 37.11,
+      "y": 130,
+      "x": 369,
+      "width": 15,
+      "next": 637,
+      "speed": 489,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 19023.89,
+      "age": 27.11,
+      "y": 130,
+      "x": 361,
+      "width": 15,
+      "next": 629,
+      "speed": 489,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 19039.28,
+      "age": 23.72,
+      "y": 130,
+      "x": 351,
+      "width": 15,
+      "next": 619,
+      "speed": 512,
+      "decision": "Tracking obstacle"
+    },
+    {
+      "at": 19077.74,
+      "age": 101.26,
+      "y": 130,
+      "x": 338,
+      "width": 15,
+      "next": 606,
+      "speed": 491,
+      "decision": "jump"
+    },
+    {
+      "at": 19096.8,
+      "age": 101.2,
+      "y": 130,
+      "x": 329,
+      "width": 15,
+      "next": 597,
+      "speed": 445,
+      "decision": "jump"
+    },
+    {
+      "at": 19173.44,
+      "age": 92.56,
+      "y": 130,
+      "x": 296,
+      "width": 15,
+      "next": 564,
+      "speed": 437,
+      "decision": "jump"
+    },
+    {
+      "at": 19313.63,
+      "age": 176.37,
+      "y": 130,
+      "x": 238,
+      "width": 15,
+      "next": 506,
+      "speed": 414,
+      "decision": "Checking takeoff"
+    },
+    {
+      "at": 19590.32,
+      "age": 91.68,
+      "y": 38,
+      "x": 376,
+      "width": 49,
+      "next": null,
+      "speed": 414,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 19741.41,
+      "age": 35.59,
+      "y": 68,
+      "x": 308,
+      "width": 49,
+      "next": null,
+      "speed": 450,
+      "decision": "Release after ascent"
+    },
+    {
+      "at": 19793.69,
+      "age": 102.31,
+      "y": 88,
+      "x": 285,
+      "width": 49,
+      "next": null,
+      "speed": 450,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 19858.37,
+      "age": 52.63,
+      "y": 125,
+      "x": 254,
+      "width": 49,
+      "next": null,
+      "speed": 462,
+      "decision": "Measuring flight"
+    }
+  ]
+}

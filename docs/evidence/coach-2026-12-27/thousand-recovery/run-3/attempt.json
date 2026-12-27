@@ -1,0 +1,65 @@
+{
+  "id": "621fef40-b518-4b6f-b40a-ff924cdf9937",
+  "score": null,
+  "outcome": "uncertain",
+  "reason": "Unexpected game target",
+  "actions": 0,
+  "seconds": 3.13,
+  "metrics": {
+    "frames": 0,
+    "hz": 0,
+    "observationP95Ms": 0,
+    "perceptionP95Ms": 0,
+    "decisionP95Ms": 0,
+    "dispatchP95Ms": 0,
+    "observationToActionP95Ms": 0,
+    "intervalP95Ms": 0,
+    "stale": 0,
+    "replaced": 0,
+    "missedWindows": 0,
+    "playerLost": 0,
+    "lowContrastFrames": 0,
+    "startupInputMs": 0,
+    "nodeCpuPercent": 6.52,
+    "nodePeakMiB": 86.15
+  },
+  "startedAt": "2026-12-27T16:38:19.842Z",
+  "browser": "147.0.7727.15",
+  "resources": {
+    "browserCpuSeconds": 3.6015509999999997,
+    "gpuProcessCpuSeconds": 1.38332,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+  },
+  "initialTarget": 1000,
+  "target": 1000,
+  "limits": {
+    "attempts": 5,
+    "seconds": 90,
+    "actions": 120
+  },
+  "initial": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "strategy": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "priorArcs": 79,
+  "learned": [],
+  "cleared": 0,
+  "candidate": null,
+  "counter": [],
+  "trace": [],
+  "beforeFailure": []
+}

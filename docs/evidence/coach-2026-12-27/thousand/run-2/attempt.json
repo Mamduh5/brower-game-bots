@@ -1,0 +1,679 @@
+{
+  "id": "f67a4e54-ff7a-4cd2-9163-de93636048f1",
+  "score": 30,
+  "outcome": "uncertain",
+  "reason": "No fresh visible frame",
+  "actions": 1,
+  "seconds": 13.59,
+  "metrics": {
+    "frames": 60,
+    "hz": 15.15,
+    "observationP95Ms": 86.67,
+    "perceptionP95Ms": 73.92,
+    "decisionP95Ms": 3.67,
+    "dispatchP95Ms": 0,
+    "observationToActionP95Ms": 0,
+    "intervalP95Ms": 197.98,
+    "stale": 30,
+    "replaced": 2,
+    "missedWindows": 0,
+    "playerLost": 0,
+    "lowContrastFrames": 0,
+    "startupInputMs": 875,
+    "nodeCpuPercent": 15.06,
+    "nodePeakMiB": 109.11
+  },
+  "startedAt": "2026-12-27T16:32:27.424Z",
+  "browser": "147.0.7727.15",
+  "resources": {
+    "browserCpuSeconds": 11.423695,
+    "gpuProcessCpuSeconds": 3.833343,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.2135)"
+  },
+  "initialTarget": 1000,
+  "target": 1000,
+  "limits": {
+    "attempts": 5,
+    "seconds": 90,
+    "actions": 120
+  },
+  "initial": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "strategy": {
+    "biasMs": 0,
+    "wideMs": 0,
+    "velocity": true,
+    "small": false,
+    "landing": false,
+    "latency": false,
+    "visual": false
+  },
+  "priorArcs": 79,
+  "learned": [
+    {
+      "flight": 658,
+      "apex": 320,
+      "lift": 90,
+      "speed": 0
+    }
+  ],
+  "cleared": 0,
+  "candidate": null,
+  "counter": [],
+  "trace": [
+    {
+      "at": 1232.81,
+      "score": null,
+      "type": "release"
+    }
+  ],
+  "beforeFailure": [
+    {
+      "at": 901.83,
+      "age": 90.17,
+      "y": 127,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Checking takeoff"
+    },
+    {
+      "at": 929.69,
+      "age": 132.31,
+      "y": 124,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1016.26,
+      "age": 125.74,
+      "y": 75,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1086.14,
+      "age": 129.86,
+      "y": 53,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1194.58,
+      "age": 84.42,
+      "y": 40,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1232.81,
+      "age": 130.19,
+      "y": 41,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Release after ascent"
+    },
+    {
+      "at": 1306.65,
+      "age": 201.35,
+      "y": 51,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1416.03,
+      "age": 108.97,
+      "y": 91,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Measuring flight"
+    },
+    {
+      "at": 1533.27,
+      "age": 50.73,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1549.62,
+      "age": 122.38,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1618.08,
+      "age": 84.92,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1685.08,
+      "age": 86.92,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1722.52,
+      "age": 76.48,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1734.36,
+      "age": 97.64,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1783.36,
+      "age": 92.64,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1850.6,
+      "age": 88.4,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1883.25,
+      "age": 85.75,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1950.1,
+      "age": 34.9,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1975.98,
+      "age": 76.02,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 1988.27,
+      "age": 134.73,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2067.92,
+      "age": 80.08,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2145.99,
+      "age": 70.01,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2166.24,
+      "age": 87.76,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2283.09,
+      "age": 40.91,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2302.05,
+      "age": 67.95,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2333.75,
+      "age": 121.25,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2475.91,
+      "age": 87.09,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2633.43,
+      "age": 50.57,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2649.58,
+      "age": 84.42,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2675.82,
+      "age": 132.18,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2753.33,
+      "age": 145.67,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2834.67,
+      "age": 130.33,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2920.39,
+      "age": 128.61,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 2991.05,
+      "age": 162.95,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3183.47,
+      "age": 75.53,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3216.79,
+      "age": 188.21,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3568.26,
+      "age": 153.74,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3766.24,
+      "age": 55.76,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3795.27,
+      "age": 68.73,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3832.15,
+      "age": 62.85,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3873.88,
+      "age": 36.12,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3905.59,
+      "age": 42.41,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3915.24,
+      "age": 57.76,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3936.8,
+      "age": 55.2,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 3968.53,
+      "age": 47.47,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4012.03,
+      "age": 21.97,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4016.61,
+      "age": 22.39,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4045.25,
+      "age": 24.75,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4051,
+      "age": 33,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4075.85,
+      "age": 30.15,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4082.27,
+      "age": 68.73,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4106.59,
+      "age": 58.41,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4115.11,
+      "age": 200.89,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4484.73,
+      "age": 37.27,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4499.37,
+      "age": 51.63,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4517.57,
+      "age": 84.43,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4533.96,
+      "age": 96.04,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4569.48,
+      "age": 95.52,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4633.32,
+      "age": 89.68,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    },
+    {
+      "at": 4796.67,
+      "age": 32.33,
+      "y": 130,
+      "x": null,
+      "width": null,
+      "next": null,
+      "speed": 0,
+      "decision": "Scanning ahead"
+    }
+  ]
+}
