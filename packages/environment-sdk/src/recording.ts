@@ -24,7 +24,7 @@ export const RecordingStateSchema = z.object({
 export type RecordingState = z.infer<typeof RecordingStateSchema>;
 export interface DesktopRecorder {
   /** Opt-in visual teaching capture on the recorder's own target and monotonic clock. */
-  recordingFrames?(): Promise<Array<import("./desktop.js").DesktopObservation & { atMs: number; eventCount: number; heldKeys: string[]; heldButtons: string[] }>>;
+  recordingFrames?(): Promise<Array<import("./desktop.js").DesktopObservation & { atMs: number; eventCount: number; heldKeys: string[]; heldButtons: string[] ; captureInterval?: { startMs: number; endMs: number } | undefined }>>;
   configureHotkeys(keys: DesktopHotkeys): Promise<RecordingState>;
   recordingCommand(command: "prepare" | "start" | "pause" | "resume" | "stop" | "discard", options?: RecordingOptions): Promise<RecordingState>;
   recordingState(includeEvents?: boolean): Promise<RecordingState>;

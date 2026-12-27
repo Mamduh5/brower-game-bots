@@ -89,7 +89,7 @@ export class WindowsDesktopSession implements DesktopSession, DesktopRecorder {
   }
   async recordingState(includeEvents = false): Promise<RecordingState> { return RecordingStateSchema.parse(await this.request({ op: "recorder-state", includeEvents })); }
   async recordingFrames() {
-    const frames = z.array(CaptureSchema.extend({ atMs: z.number(), eventCount: z.number(), heldKeys: z.array(z.string()), heldButtons: z.array(z.string()) })).max(8).parse(await this.request({ op: "recorder-frames" }));
+    const frames = z.array(CaptureSchema.extend({ atMs: z.number(), captureInterval: z.object({ startMs: z.number().nonnegative(), endMs: z.number().nonnegative() }).strict().refine(value => value.endMs >= value.startMs).optional(), eventCount: z.number(), heldKeys: z.array(z.string()), heldButtons: z.array(z.string()) })).max(8).parse(await this.request({ op: "recorder-frames" }));
     return frames.map(frame => { const png = Buffer.from(frame.png, "base64"); return { ...frame, png, sha256: createHash("sha256").update(png).digest("hex") }; });
   }
   async setBotControl(armed: boolean, active: boolean): Promise<void> { await this.request({ op: "recorder-bot", armed, active }); }

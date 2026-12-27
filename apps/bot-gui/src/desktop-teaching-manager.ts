@@ -82,7 +82,7 @@ export class DesktopTeachingManager {
       if (previous?.sha256 === frame.sha256 && previous.eventCount === frame.eventCount) continue;
       const id = this.current.frames.length; const file = `frames/${id}.png`;
       await writeFile(path.join(this.store.evidenceDir(this.current.id), file), frame.png); this.bytes += frame.png.length;
-      this.current.frames.push({ id, atMs: frame.atMs, capturedAt: frame.capturedAt, eventCount: frame.eventCount, geometry: frame.geometry,
+      this.current.frames.push({ id, atMs: frame.atMs, captureInterval: frame.captureInterval, capturedAt: frame.capturedAt, eventCount: frame.eventCount, geometry: frame.geometry,
         sha256: frame.sha256, file, heldKeys: frame.heldKeys, heldButtons: frame.heldButtons as ("left" | "right" | "middle")[] });
     }
   }

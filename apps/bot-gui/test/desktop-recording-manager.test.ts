@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesktopRecordingManager } from "../src/desktop-recording-manager.js";
 import { DesktopHotkeysSchema, type DesktopRecorder, type RecordingOptions, type RecordingState, type DesktopHotkeys } from "@game-bots/environment-sdk";
-import { DesktopProfileSchema } from "@game-bots/game-sdk";
+import { DesktopProfileSchema, TeachingFrameSchema } from "@game-bots/game-sdk";
 import type { DesktopRunState } from "@game-bots/agent-player";
 import type { VisualModel } from "@game-bots/agent-player";
 import { DesktopTeachingManager } from "../src/desktop-teaching-manager.js";
@@ -56,7 +56,7 @@ const learned = { goal: "collect one resource", targetDescription: "red object",
 function fakeVisualModel(): VisualModel { return { provider: "fake", model: "vision-test", usage: { calls: 0, inputTokens: 0, outputTokens: 0, latencyMs: 0 }, json: vi.fn().mockResolvedValue(learned) }; }
 async function captureTeaching(manager: DesktopRecordingManager, recorder: FakeRecorder, behaviorId?: string) {
   await manager.record({ target, startMethod: "button", delayMs: 0, maxDurationMs: 120000, teaching: { name: "collect", goal: "collect one resource", ...(behaviorId ? { behaviorId } : {}) } });
-  recorder.frames = [0, 1].map(i => ({ png: Buffer.from(`frame-${i}`), sha256: `hash-${i}`, capturedAt: new Date().toISOString(), geometry: "g", window: target, atMs: i * 800, eventCount: i * 2, heldKeys: [], heldButtons: [] }));
+  recorder.frames = [0, 1].map(i => ({ png: Buffer.from(`frame-${i}`), sha256: `hash-${i}`, capturedAt: new Date().toISOString(), geometry: "g", window: target, atMs: i * 800, captureInterval: { startMs: i * 800 + 10, endMs: i * 800 + 20 }, eventCount: i * 2, heldKeys: [], heldButtons: [] }));
   await manager.recordingControl("stop"); return manager.teaching.snapshot();
 }
 describe("teaching lifecycle and persistent demonstration memory", () => {
@@ -100,7 +100,7 @@ describe("teaching lifecycle and persistent demonstration memory", () => {
     const capture = await captureTeaching(manager, recorder);
     expect(manager.snapshot().draft).toBeNull(); expect(bots.start).not.toHaveBeenCalled(); expect(capture.frameCount).toBe(2);
     const demo = await manager.teaching.store.demonstration(capture.demonstrationId!);
-    expect(demo.frames[0]?.eventCount).toBe(0); expect(demo.frames[1]?.eventCount).toBe(2); expect(demo.events).toHaveLength(2);
+    expect(demo.frames[0]?.eventCount).toBe(0); expect(demo.frames[0]?.captureInterval).toEqual({ startMs: 10, endMs: 20 }); expect(TeachingFrameSchema.safeParse({ ...demo.frames[0], captureInterval: { startMs: 20, endMs: 10 } }).success).toBe(false); expect(TeachingFrameSchema.safeParse(JSON.parse(JSON.stringify({ ...demo.frames[0], captureInterval: undefined }))).success).toBe(true); expect(demo.frames[1]?.eventCount).toBe(2); expect(demo.events).toHaveLength(2);
     await manager.teaching.analyze(capture.behaviorId!, capture.demonstrationId!, { outcome: "success", outcomeNote: "pickup notification" });
     await vi.waitFor(() => expect(manager.teaching.snapshot().phase).toBe("ready"));
     expect(vi.mocked(model.json).mock.calls[0]![2]).toHaveLength(2);

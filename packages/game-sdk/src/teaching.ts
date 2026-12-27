@@ -11,6 +11,7 @@ export const TeachingStartSchema = z.object({
 }).strict();
 export const TeachingFrameSchema = z.object({
   id: z.number().int().nonnegative(), atMs: z.number().nonnegative(), capturedAt: z.string(),
+  captureInterval: z.object({ startMs: z.number().nonnegative(), endMs: z.number().nonnegative() }).strict().refine(value => value.endMs >= value.startMs).optional(),
   eventCount: z.number().int().nonnegative(), geometry: z.string(), sha256: z.string(),
   file: z.string().regex(/^frames\/\d+\.png$/),
   heldKeys: z.array(DesktopKeySchema), heldButtons: z.array(DesktopButtonSchema)

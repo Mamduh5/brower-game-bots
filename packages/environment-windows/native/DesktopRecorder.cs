@@ -313,12 +313,14 @@ sealed partial class DesktopRecorder : NativeWindow {
         var b = (Dictionary<string, object>)before["bounds"];
         int width = (int)b["width"], height = (int)b["height"];
         if ((long)width * height > 16000000) throw new Exception("Capture exceeds 16 megapixels");
-        double at = Elapsed(); byte[] bytes;
+        double at = Elapsed(); byte[] bytes; double copyStart = 0, copyEnd = 0;
         bool showHud = hud != null && hud.Visible;
         try {
             if (showHud) hud.Hide();
             using (var bitmap = new Bitmap(width, height)) {
-                using (var g = Graphics.FromImage(bitmap)) g.CopyFromScreen((int)b["x"], (int)b["y"], 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
+                // Bounds the screen copy, not render time or input delivery.
+                copyStart = Elapsed(); using (var g = Graphics.FromImage(bitmap)) g.CopyFromScreen((int)b["x"], (int)b["y"], 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
+                copyEnd = Elapsed();
                 double scale = Math.Min(1.0, (teachingSession ? 1280.0 : 320.0) / Math.Max(width, height));
                 using (var small = new Bitmap(bitmap, new Size(Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale)))))
                 using (var stream = new MemoryStream()) { small.Save(stream, ImageFormat.Png); bytes = stream.ToArray(); }
@@ -328,7 +330,7 @@ sealed partial class DesktopRecorder : NativeWindow {
         if (GetForegroundWindow() != target || !after["pid"].Equals(before["pid"]) || (string)after["processStartedAt"] != (string)before["processStartedAt"]) return;
         foreach (string key in new [] { "x", "y", "width", "height" }) if (!ab[key].Equals(b[key])) return;
         if (!after["dpi"].Equals(before["dpi"])) return;
-        frames.Add(new { window = before, geometry = geometry, png = Convert.ToBase64String(bytes), capturedAt = DateTime.UtcNow.ToString("o"), atMs = at, eventCount = events.Count, heldKeys = new List<string>(keys), heldButtons = new List<string>(buttons) });
+        frames.Add(new { window = before, geometry = geometry, png = Convert.ToBase64String(bytes), capturedAt = DateTime.UtcNow.ToString("o"), atMs = at, captureInterval = new { startMs = copyStart, endMs = copyEnd }, eventCount = events.Count, heldKeys = new List<string>(keys), heldButtons = new List<string>(buttons) });
         frameCount++; frameBytes += bytes.Length; lastFrameAt = at; frameRevision = revision;
     }
     void FlushMove() { if (pendingMove == null) return; Add(pendingMove, pendingAt); pendingMove = null; lastMoveAt = pendingAt; }
