@@ -58,7 +58,16 @@ assert.deepEqual(learned.initial, previous.strategy);
 assert.deepEqual(learned.strategy, learned.initial);
 for (const step of learned.trace) if (step.launch) assert.deepEqual(step.strategy, learned.initial);
 console.log("Verified first 1,000-point goal from the prior learning session");
-const ids = new Set([previous.id, learned.id]);
+const last = name => readFile(new URL("learning/1300/" + name, evidence));
+const milestone = JSON.parse((await last("attempt.json")).toString("utf8"));
+await checkGoal(milestone, 1300, last);
+assert.equal(milestone.priorArcs, previous.learned.length + learned.learned.length);
+assert.deepEqual(milestone.initial, learned.strategy);
+assert.deepEqual(milestone.strategy, learned.strategy);
+for (const step of milestone.trace) if (step.launch) assert.deepEqual(step.strategy, learned.strategy);
+console.log("Verified 1,300 from the same strategy and 79 prior observations");
+const ids = new Set([previous.id, learned.id, milestone.id]);
+assert.equal(ids.size, 3);
 for (const [batch, target] of [
   ["initial", 300],
   ["final", 300],
