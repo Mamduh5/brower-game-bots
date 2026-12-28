@@ -114,6 +114,12 @@
             <p class="hint" id="reflex" hidden></p>
             <p id="evidence" hidden><a id="evidence-link" target="_blank" rel="noopener">What the bot saw and did in this run</a></p>
           </section>
+          <details class="panel" id="inside">
+            <summary>What the bot sees and does</summary>
+            <p class="hint">Green is something it goes after, red something it keeps away from, orange an obstacle, grey scenery. The white ring is what it takes to be your character (purple when it cannot find it) and the yellow line is where it is steering.</p>
+            <img id="inside-picture" alt="What the bot currently recognises" hidden>
+            <dl id="inside-facts" class="stats"></dl>
+          </details>
           <section>
             <h2>Recent attempts</h2>
             <ol id="results" class="scroll history"></ol>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { screenKinds, type ScreenKind } from "./protocol.js";
-import { cutPatch, locate, matchWidth, Patch, type Gray, type Rect, type View } from "./recognize.js";
+import type { Frame } from "./frames.js";
+import { cutPatch, locate, matchWidth, Patch, View, type Gray, type Rect } from "./recognize.js";
 import { ReflexPlan } from "./reflex.js";
 
 /**
@@ -100,6 +101,32 @@ export function recognize(library: Library, view: View, usual: readonly number[]
     if (hit) return hit;
   }
   return null;
+}
+
+/**
+ * A panel of small text that appears in the middle of play. Its lettering is a
+ * few pixels high, so where it happens to fall between the pixels of the reduced
+ * picture can spoil the match; the picture is also tried nudged by a pixel or two.
+ */
+export function recognizePanel(library: Library, frame: Frame, usual: readonly number[] = [1]): Hit | null {
+  const hit = recognize(library, new View(frame), usual);
+  if (hit) return hit;
+  const panels = { ...library, skills: library.skills.filter(s => s.kind === "choice") };
+  if (!panels.skills.length) return null;
+  for (const [dx, dy] of [[1, 2], [1, 1], [0, 2]] as const) {
+    const found = recognize(panels, new View(nudged(frame, dx, dy)), usual.slice(0, 1));
+    if (found) return found;
+  }
+  return null;
+}
+
+function nudged(frame: Frame, dx: number, dy: number): Frame {
+  const data = Buffer.alloc(frame.data.length), row = frame.width * 4;
+  for (let y = 0; y < frame.height; y++) {
+    const from = Math.min(frame.height - 1, y + dy) * row;
+    frame.data.copy(data, y * row, from + dx * 4, from + row);
+  }
+  return { width: frame.width, height: frame.height, data };
 }
 
 /**

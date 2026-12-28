@@ -147,3 +147,5 @@ li .row { font-size: 13px; margin-bottom: 5px; }
   dialog { padding: 16px; }
   #window { flex-basis: 100%; }
 }
+
+#inside-picture { width: 100%; border-radius: 8px; }

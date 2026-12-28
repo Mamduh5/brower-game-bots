@@ -6,7 +6,7 @@ For games where the character moves around freely, waiting for the model is too 
 
 | Step | What happens | Where |
 | --- | --- | --- |
-| Grab | A reduced, uncompressed picture of the page area (640 wide). Nothing is written to disk. | `grab` in the Windows helper |
+| Grab | A reduced, uncompressed picture of the page area (640 wide), taken on a second thread while the previous one is judged. Nothing is written to disk. | `grab` in the Windows helper |
 | See | Connected patches that differ from the background around them. Panels that stay put while the world slides are left out. | `pilot/vision.ts` |
 | Follow | Patches are tracked between pictures, with their speed and the player's own movement. | `pilot/world.ts` |
 | Judge | Each tracked thing is food, threat, obstacle, size-dependent or ignored: from what was taught, else from size and look. | `pilot/world.ts` |
@@ -24,6 +24,14 @@ Nothing in this code knows any particular game. What is known about one game is 
 
 Items under **Learned** on the coach page show what the pilot knows; each can be forgotten.
 
+## Knowing whether it works
+
+- **Sent is not answered.** While a course is held, the pilot compares it with how the background and the things around actually moved (`pilot/motion.ts`). If nothing answers in two directions it presses afresh, clicks the game, tries the other usual controls, and then stops and says so. It does not report activity as movement.
+- **No learned way of moving.** A game learned before the pilot existed may only know "leave the controls alone", which was never shown to work. Adaptive and Learn mode ask the model to set up steering. Independent mode tries the usual controls and keeps them only if the character visibly answers, at no API cost. It does not turn on mouse aiming; the model does that when it learns the game.
+- **A simple colour rule** that turns out to match the floor is ignored and reported.
+- **What the bot sees and does** (a closed panel on the coach page) shows the picture with what it takes each thing to be, its intention, the input sent, whether the character answers, whether it is waiting for the AI, and its speed.
+- **Failures keep their evidence.** Standing still for 6 s, losing the character, no response, a death or an interruption each write an `incident` to the run journal with the last few seconds of decisions and marked pictures (at most 12 a run).
+
 ## Measured results (28 December 2026)
 
 All runs used `scripts/agent-live.mjs` in a headless browser at 1280x692, on an i7-8650U laptop without a discrete GPU. The user's own Chrome was not used. Total recorded API spend for development and teaching was $0.99 (Google `gemini-3.8-flash`).
@@ -40,12 +48,26 @@ All runs used `scripts/agent-live.mjs` in a headless browser at 1280x692, on an 
 
 **Regression:** Kosana stage 1 cleared in Independent mode from the existing saved skills with no API call. Dino is covered by the automated tests only and was not played. The native smoke test (F8, focus loss, move, resize, minimise, stale geometry, cleanup) passed against the repository's test window.
 
+## Reliability check (29 December 2026)
+
+No API calls. Real Windows input and capture, in a dedicated Chrome window with a throwaway profile (1902x974 at 125% scaling), starting from saved records:
+
+| | Reported from real play | Now, native path |
+| --- | --- | --- |
+| Time from picture to input | 108 to 119 ms typical | 41 to 55 ms typical, up to 142 ms slow |
+| Pictures handled per second | 6 to 8 | 14 to 20 |
+| Character answers input | not checked | yes in Pen Pa and Eclipse |
+
+- Pen Pa (90 s): two lives, of 32 s and over 54 s. Steering was continuous. The fish did not visibly grow, because without taught looks it does not know which things are prey.
+- Eclipse (90 s): lives of 13, 21, 23 and over 25 s; upgrades were picked during play. It moves and keeps away from enemies but does not aim. Survival is no better than before.
+- Kosana (harness, Independent): two stages cleared with the old colour rules. On the later stages of the reported run, where one rule matched the floor (5 of 31 saved pictures), that rule is now ignored. These rules are still crude and much of the movement can look aimless.
+
 ## Limits
 
-- The real Windows capture was checked against the test window (47 ms typical, 68 ms slow at 640x480), not against a live game in Chrome. Expect fewer pictures per second there than in the harness.
 - Perception needs things to stand out from a fairly smooth background. Busy, textured or 3D scenes are untested.
 - The player must stay at a fixed place on screen (a camera that follows it).
 - Things are told apart by colour and size only. Different creatures of one colour look alike to it, and it reads no text.
 - Food much smaller than the player is often missed or confused with decoration.
-- The bot does not read the score itself; whether something was really eaten is judged by the model when it is consulted.
+- The bot does not read the score itself. Its "taken" count is of things that vanished on contact, which is not proof that the game counted them.
+- The response check needs a background or a few things to measure against. On a bare screen it stays at "not yet known".
 - CPU, memory and GPU use were not measured separately.

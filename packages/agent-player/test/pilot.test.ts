@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DesktopAction, DesktopSession } from "@game-bots/environment-sdk";
 import type { Frame } from "../src/agent/frames.js";
-import { learnExamples, learnKind, newProfile, Pilot, segment, World } from "../src/index.js";
+import { learnExamples, learnKind, newProfile, Pilot, Reflex, Response, segment, World } from "../src/index.js";
 
 const width = 640, height = 360;
 type Dot = { x: number; y: number; r: number; colour: [number, number, number] };
@@ -68,5 +68,51 @@ describe("real-time pilot", () => {
     await pilot.step(signal);
     expect(await pilot.step(signal)).toBe(false);
     expect(sent.at(-1)).toEqual({ kind: "key-up", key: "KeyD" });
+  });
+
+  it("releases held keys when it is told to steer with the pointer instead", async () => {
+    const dots: Dot[] = [player, { x: 440, y: 180, r: 4, colour: green }], profile = newProfile();
+    const sent: DesktopAction[] = [];
+    const session = { grab: async () => ({ ...picture(dots), geometry: "g" }) } as unknown as DesktopSession;
+    const pilot = new Pilot({ session, area: { x: 0, y: 0, width: 1, height: 1 }, profile, perform: async a => { sent.push(a); } });
+    const signal = new AbortController().signal;
+    for (let i = 0; i < 4; i++) await pilot.step(signal);
+    expect(sent).toContainEqual({ kind: "key-down", key: "KeyD" });
+    profile.control = "pointer";
+    await pilot.step(signal);
+    expect(sent.findIndex(a => a.kind === "key-up" && a.key === "KeyD")).toBeGreaterThan(-1);
+  });
+
+  it("tells from the picture whether the character answers the input", () => {
+    // A patterned floor that scrolls when the character walks, with the character held in the middle.
+    const floor = (offset: number): Frame => {
+      const data = Buffer.alloc(width * height * 4, 255);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const at = x + offset, i = (y * width + x) * 4;
+        const shade = (Math.floor(at / 27) * 37 + Math.floor(y / 27) * 91) % 128 + 60;
+        data[i] = data[i + 1] = data[i + 2] = shade;
+      }
+      return { width, height, data };
+    };
+    const centre = { x: 320, y: 180, seen: true };
+    const walking = new Response();
+    for (let i = 0; i <= 10; i++) walking.update(floor(i * 12), { x: 1, y: 0 }, centre, i * 100);
+    expect(walking.state).toBe("confirmed");
+    const stuck = new Response();
+    for (let i = 0; i <= 24; i++) stuck.update(floor(0), { x: 1, y: 0 }, centre, i * 100, { x: 0, y: 0 });
+    // One direction alone is not enough: it may be a wall.
+    expect(stuck.state).toBe("unknown");
+    for (let i = 25; i <= 50; i++) stuck.update(floor(0), { x: 0, y: 1 }, centre, i * 100, { x: 0, y: 0 });
+    expect(stuck.state).toBe("none");
+  });
+
+  it("ignores a watched colour that turns out to be the floor", () => {
+    const reflex = new Reflex({ description: "avoid fire", type: "tap", control: "click", region: { x1: 0, y1: 0, x2: 1000, y2: 1000 },
+      player: { x: 500, y: 500 }, playerColour: null, targets: [{ colour: red, role: "avoid", name: "fire" }], keys: { left: "", right: "", tap: "Space" } });
+    const floor = { width, height, data: Buffer.alloc(width * height * 4) };
+    for (let i = 0; i < floor.data.length; i += 4) floor.data.set([...red, 255], i);
+    expect(reflex.step(floor, { x: 0, y: 0, width: 1, height: 1 })).toEqual([]);
+    expect(reflex.useless).toBe(true);
+    expect(reflex.telemetry()).toContain("ignored: fire");
   });
 });

@@ -358,6 +358,39 @@ async function preview() {
   }
 }
 
+// Optional, and asked for only while it is open, so it costs nothing otherwise.
+async function inside() {
+  const open = byId("inside").open;
+  try {
+    if (!open || !online || document.hidden || !desktop()) return;
+    const response = await fetch("/api/coach/vision?" + new URLSearchParams(targetFields()), {
+      cache: "no-store", signal: AbortSignal.timeout(2500)
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    byId("inside-picture").hidden = !data.picture;
+    if (data.picture) byId("inside-picture").src = data.picture;
+    const view = data.view;
+    update("inside-facts", data.doing ? [data.doing, data.waitingForAi, data.reflex, view] : null, () => !data.doing
+      ? stats({ Status: "Start a run to see what the bot sees." })
+      : stats({
+        Doing: data.doing,
+        WaitingForAI: data.waitingForAi ? (data.live ? "yes, while it keeps playing" : "yes") : "no",
+        ...(view ? {
+          Intention: view.intent,
+          MyCharacter: view.player.seen ? "found" : "not found",
+          Sees: ["food", "threat", "obstacle"].map(role => `${view.things.filter(t => t.role === role).length} ${role}`).join(", "),
+          Steering: view.move.x || view.move.y ? `${view.move.x > 0.38 ? "right " : view.move.x < -0.38 ? "left " : ""}${view.move.y > 0.38 ? "down" : view.move.y < -0.38 ? "up" : ""}` : "staying",
+          InputSent: view.control === "keys" ? (view.keys.join(" + ") || "no key held") : view.pointer ? "pointer placed ahead" : "pointer not moved",
+          CharacterAnswers: view.response === "confirmed" ? "yes" : view.response === "none" ? "no" : "not yet known",
+          Speed: `${view.fps} looks a second, ${view.reactionMs} ms from picture to input`
+        } : {}),
+        ...(data.reflex ? { SimpleRule: data.reflex } : {})
+      }));
+  } catch { /* The next look will try again. */ }
+  finally { setTimeout(inside, open && !document.hidden ? 700 : 1500); }
+}
+
 function showLimits() {
   byId("limits-summary").textContent = "Run limits · " + byId("attempts").value +
     (byId("attempts").value === "1" ? " attempt" : " attempts") + " · " +
@@ -472,3 +505,4 @@ byId("toggle-ai").addEventListener("click", () => void control(state.ai.paused ?
 showLimits();
 void poll();
 void preview();
+void inside();

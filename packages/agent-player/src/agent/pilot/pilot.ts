@@ -1,6 +1,7 @@
 import type { DesktopAction, DesktopGrab, DesktopSession } from "@game-bots/environment-sdk";
 import type { Area, Frame } from "../frames.js";
 import { toWindow } from "../protocol.js";
+import { Response, type Answer } from "./motion.js";
 import { learnKind, type PilotProfile } from "./profile.js";
 import { Overlay, segment } from "./vision.js";
 import { World, type Steering } from "./world.js";
@@ -29,7 +30,26 @@ export interface PilotReport {
   /** Things that vanished while touching the player. */
   eaten: number;
   foodSeen: number; threatsSeen: number;
+  /** Whether the character was ever seen to answer what was pressed. */
+  response: Answer;
+  /** Share of looks in which the character was found. */
+  selfSeen: number;
 }
+/** What the pilot believes right now. Positions are fractions of the game picture. */
+export interface PilotView {
+  player: { x: number; y: number; r: number; seen: boolean };
+  things: { x: number; y: number; r: number; role: string; name: string; taught: boolean; target: boolean }[];
+  move: { x: number; y: number };
+  intent: string;
+  keys: string[];
+  pointer: { x: number; y: number } | null;
+  control: "keys" | "pointer";
+  response: Answer;
+  fps: number;
+  reactionMs: number;
+}
+const arrows = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
+const letters = { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" };
 
 const percentiles = (values: number[]): [number, number] => {
   if (!values.length) return [0, 0];
@@ -66,6 +86,16 @@ export class Pilot {
   earlier: Frame | undefined;
   private marked: { frame: Frame; at: number } | undefined;
   decision: Steering | undefined;
+  readonly response = new Response();
+  private selfFrames = 0;
+  private recoveries = 0;
+  private recoveredAt = 0;
+  /** How the game was being operated before trying other ways. */
+  private original: { control: "keys" | "pointer"; keys: PilotProfile["keys"] } | undefined;
+  /** Set when every way of operating was tried and the character never answered. */
+  deaf = false;
+  /** What was tried when the character did not answer, newest last. */
+  readonly tried: string[] = [];
 
   constructor(private readonly options: PilotOptions) {
     this.world = new World(options.profile);
@@ -104,6 +134,11 @@ export class Pilot {
     this.world.update(blobs, frame.width, frame.height, seconds, moving);
     const decision = this.world.decide(frame.width, frame.height);
     this.decision = decision;
+    if (this.world.player.seen) this.selfFrames++;
+    // The course of the step before is what this picture shows the effect of.
+    this.response.update(frame, moving ? this.course : { x: 0, y: 0 }, this.world.player, now, this.world.flow);
+    this.course = { x: decision.dx, y: decision.dy };
+    if (!await this.recover(grab.geometry)) return true;
     const thought = performance.now();
 
     await this.steer(decision, frame, grab.geometry, signal);
@@ -125,9 +160,59 @@ export class Pilot {
     return true;
   }
 
+  private course = { x: 0, y: 0 };
+
+  /**
+   * Nothing moves although a course is held: press afresh, give the game the
+   * keyboard, then try the other usual ways of moving. False while pausing for
+   * that. A character that has answered before is only pressed afresh: a wall
+   * or a calm moment must not undo controls that are known to work, or stop the run.
+   */
+  private async recover(geometry: string) {
+    const { profile, perform, area } = this.options;
+    if (this.response.state !== "none") {
+      // Another way of operating that works is worth keeping.
+      if (this.response.state === "confirmed") this.original = undefined;
+      return true;
+    }
+    if (Date.now() - this.recoveredAt < 2500) return true;
+    this.recoveredAt = Date.now();
+    await this.release(geometry);
+    this.pointer = { x: -1, y: -1 };
+    const step = this.recoveries++;
+    const known = this.response.ever;
+    this.response.reset();
+    if (step === 0) {
+      this.tried.push("pressed again after clicking the game");
+      await perform({ kind: "click", point: toWindow(area, profile.player.x * 1000, profile.player.y * 1000), button: "left", durationMs: 30 }, geometry);
+      return false;
+    }
+    if (known) { this.tried.push("pressed again"); return false; }
+    this.original ??= { control: profile.control, keys: { ...profile.keys } };
+    const other = profile.keys.up === arrows.up ? letters : arrows;
+    if (step === 1 && profile.control === "keys") { profile.keys = { ...other }; this.tried.push("the other movement keys"); }
+    else if (step === 1) { profile.control = "keys"; profile.keys = { ...letters }; this.tried.push("movement keys instead of the pointer"); }
+    else if (step === 2) {
+      if (this.original.control === "keys") { profile.control = "pointer"; this.tried.push("the pointer instead of keys"); }
+      else { profile.keys = { ...arrows }; this.tried.push("the arrow keys"); }
+    } else {
+      this.restore();
+      this.deaf = true;
+    }
+    return false;
+  }
+
+  /** Put back the way of operating that nothing tried here improved on. */
+  restore() {
+    if (!this.original) return;
+    this.options.profile.control = this.original.control;
+    this.options.profile.keys = this.original.keys;
+    this.original = undefined;
+  }
+
   private async steer(decision: Steering, frame: Frame, geometry: string, signal: AbortSignal) {
     const { profile, area, perform } = this.options;
-    const player = { x: profile.player.x * 1000, y: profile.player.y * 1000 };
+    const player = { x: this.world.player.x / frame.width * 1000, y: this.world.player.y / frame.height * 1000 };
     const point = async (x: number, y: number) => {
       const to = toWindow(area, Math.max(10, Math.min(990, x)), Math.max(10, Math.min(990, y)));
       if (Math.abs(to.x - this.pointer.x) < 0.008 && Math.abs(to.y - this.pointer.y) < 0.008) return;
@@ -136,6 +221,8 @@ export class Pilot {
     };
     const { dx, dy } = decision;
     if (profile.control === "pointer") {
+      // Keys may still be down from before the way of steering changed.
+      if (this.held.size) await this.release(geometry);
       // The character swims toward the pointer; on the character itself it rests.
       await point(player.x + dx * 220 * frame.height / frame.width, player.y + dy * 220);
     } else {
@@ -171,7 +258,7 @@ export class Pilot {
     }
   }
 
-  /** Something else released all input. */
+  /** Something else released all input, or moved the pointer. */
   released() { this.held.clear(); this.pointer = { x: -1, y: -1 }; }
 
   /** Carry on after an interruption: what was on screen before no longer counts. */
@@ -179,6 +266,38 @@ export class Pilot {
     this.released();
     this.last = this.baseline = this.dim = 0;
     this.world.tracks = [];
+    this.response.reset();
+    this.recoveries = this.recoveredAt = 0;
+    this.deaf = false;
+    this.course = { x: 0, y: 0 };
+  }
+
+  /** What is believed right now, for showing and for evidence. */
+  view(): PilotView | undefined {
+    const frame = this.latest?.frame, decision = this.decision;
+    if (!frame || !decision) return undefined;
+    const x = (v: number) => Math.round(v / frame.width * 1000) / 1000, y = (v: number) => Math.round(v / frame.height * 1000) / 1000;
+    const things = this.world.tracks.filter(t => !t.lost && t.seen > 1)
+      .map(t => ({ t, role: this.world.roleOf(t, frame.width) }))
+      // What matters first; scenery only fills what is left.
+      .sort((a, b) => Number(a.role === "ignore") - Number(b.role === "ignore") || a.t.gap - b.t.gap).slice(0, 40)
+      .map(({ t, role }) => ({ x: x(t.blob.x), y: y(t.blob.y), r: x(Math.sqrt(t.blob.area / Math.PI)), role,
+        name: t.kind?.name ?? "", taught: !!t.kind, target: decision.target?.id === t.id }));
+    const name = (track: typeof decision.target) => track?.kind?.name;
+    const intent = this.response.state === "none" || this.deaf ? "the character is not answering what I press"
+      : !this.world.player.seen && this.response.state !== "confirmed" ? "cannot find my character"
+      : decision.intent === "toward" ? `going after ${name(decision.target) ?? "something small"}`
+      : decision.intent === "away" ? `keeping away from ${name(decision.nearestThreat) ?? "something that looks dangerous"}`
+      : decision.intent === "explore" ? "nothing in reach, looking around"
+      : things.some(t => t.role !== "ignore") ? "staying: moving would not gain anything or would be riskier" : "staying: nothing recognised to go to or avoid";
+    const report = this.report();
+    return {
+      player: { x: x(this.world.player.x), y: y(this.world.player.y), r: x(this.world.player.radius), seen: this.world.player.seen },
+      things, move: { x: Math.round(decision.dx * 100) / 100, y: Math.round(decision.dy * 100) / 100 }, intent,
+      keys: [...this.held], pointer: this.options.profile.control === "pointer" && this.pointer.x >= 0 ? { ...this.pointer } : null,
+      control: this.options.profile.control, response: this.response.ever && this.response.state === "unknown" ? "confirmed" : this.response.state,
+      fps: report.fps, reactionMs: report.reaction[0]
+    };
   }
 
   report(): PilotReport {
@@ -187,7 +306,9 @@ export class Pilot {
       frames: this.frames, seconds: Math.round(this.activeMs / 100) / 10, fps: this.activeMs ? Math.round(this.frames / this.activeMs * 10_000) / 10 : 0,
       capture: percentiles(this.times.capture), think: percentiles(this.times.think), input: percentiles(this.times.input), reaction: percentiles(this.times.reaction),
       moving: this.activeMs ? Math.round(this.movingMs / this.activeMs * 100) / 100 : 0,
-      eaten, foodSeen: this.food.size, threatsSeen: this.threats.size
+      eaten, foodSeen: this.food.size, threatsSeen: this.threats.size,
+      response: this.response.ever ? "confirmed" : this.deaf ? "none" : this.response.state,
+      selfSeen: this.frames ? Math.round(this.selfFrames / this.frames * 100) / 100 : 0
     };
   }
 

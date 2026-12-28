@@ -64,6 +64,8 @@ export class AgentCoach {
   private get phase(): AgentPhase | "idle" { return this.starting && !this.agent ? "starting" : this.agent?.phase ?? "idle"; }
   get active() { return this.starting || !!this.task; }
   get frame() { return this.agent?.frame; }
+  /** What the bot sees and decides, for the optional view on the page. */
+  inside() { return this.agent && this.task ? this.agent.inside() : undefined; }
 
   state() {
     const agent = this.agent, { knowledge } = this.record;
@@ -92,7 +94,8 @@ export class AgentCoach {
       metrics: agent ? {
         ...(agent.pilotReport ? {
           looksPerSecond: agent.pilotReport.fps, reactionMs: `${agent.pilotReport.reaction[0]} typical, ${agent.pilotReport.reaction[1]} slow`,
-          timeMoving: Math.round(agent.pilotReport.moving * 100) + "%", takenThisAttempt: agent.pilotReport.eaten
+          timeMoving: Math.round(agent.pilotReport.moving * 100) + "%", takenThisAttempt: agent.pilotReport.eaten,
+          characterAnswers: agent.pilotReport.response === "confirmed" ? "yes" : agent.pilotReport.response === "none" ? "no" : "not yet known",
         } : {}),
         waitingForAi: Math.round(agent.aiBlockedMs / 1000) + "s", lateAiOrdersDropped: agent.stale,
         aiCalls: agent.calls, estimatedCost: "$" + agent.usd.toFixed(4), localActions: agent.localActions,
@@ -220,6 +223,9 @@ export class AgentCoach {
       const journal = new RunJournal(this.root);
       this.report = journal.run;
       this.transcript.push({ at: new Date().toISOString(), from: "you", text: objective });
+      if (mode === "independent") this.transcript.push({ at: new Date().toISOString(), from: "bot", text: /\p{Script=Thai}/u.test(objective)
+        ? "โหมด Independent ไม่ได้อ่านเป้าหมายที่พิมพ์ เพราะต้องใช้ AI จะเล่นตามที่เรียนรู้ไว้แล้วเท่านั้น"
+        : "Independent mode does not read the objective, because that needs AI. I only play what I have already learned." });
       const agent = new GameAgent({
         session, window: live, objective, knowledge: this.record.knowledge, brain, journal,
         transcript: this.transcript, lessons: this.lessons, save: () => this.store.save(this.record), mode, ...(minutes ? { minutes } : {}), ...(wins ? { wins } : {})
@@ -229,7 +235,8 @@ export class AgentCoach {
       const startedAt = new Date(), began = performance.now();
       this.task = agent.run().then(({ outcome, reason }) => {
         this.message = reason;
-        this.mode = agent.mode;
+        // Running out of budget is not the user choosing to play without the model.
+        this.mode = agent.ranOut ? mode : agent.mode;
         this.record.results.unshift({
           id: randomUUID(), startedAt: startedAt.toISOString(), objective: objective.slice(0, 500), outcome,
           reason: reason.slice(0, 1500), actions: agent.actions, calls: agent.calls, usd: agent.usd,

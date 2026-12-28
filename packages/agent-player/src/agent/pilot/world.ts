@@ -12,8 +12,14 @@ export interface Track {
   gap: number;
   /** Where it has stayed on screen, and for how long while the player was moving. */
   at: { x: number; y: number }; fixed: number;
+  /** How long it has been coming at the player under its own power. */
+  closing: number;
 }
-export interface Player { x: number; y: number; radius: number }
+export interface Player {
+  x: number; y: number; radius: number;
+  /** False while nothing that looks like the character is where it should be. */
+  seen: boolean;
+}
 export interface Threat { role: "food" | "threat" | "obstacle"; track: Track; weight: number }
 export interface Steering {
   /** A unit direction, or 0,0 to stay. */
@@ -21,6 +27,8 @@ export interface Steering {
   target: Track | undefined;
   nearestThreat: Track | undefined;
   danger: number;
+  /** Why this way: after something, away from something, looking around, or staying. */
+  intent: "toward" | "away" | "explore" | "hold";
 }
 
 const radiusOf = (blob: Blob) => Math.sqrt(blob.area / Math.PI);
@@ -28,9 +36,13 @@ const median = (values: number[]) => values.length ? values.sort((a, b) => a - b
 
 export class World {
   tracks: Track[] = [];
-  player: Player = { x: 0, y: 0, radius: 8 };
+  player: Player = { x: 0, y: 0, radius: 8, seen: false };
+  private self: { x: number; y: number } | undefined;
+  private unseen = 0;
   /** The player's own speed, estimated from how the scenery slides past. */
   speed = 0;
+  /** How far the things around moved on screen in this step, when enough of them can be followed. */
+  flow: { x: number; y: number } | undefined;
   private ux = 0;
   private uy = 0;
   private sequence = 0;
@@ -50,14 +62,31 @@ export class World {
     const centre = { x: this.profile.player.x * width, y: this.profile.player.y * height };
     // The controlled character, possibly in several pieces, is what sits at its expected place.
     // Something else that comes this close is prey or danger, so it must look like the character.
-    const at = (b: Blob) => Math.hypot(b.x - centre.x, b.y - centre.y);
-    const near = blobs.filter(b => at(b) < Math.max(width * 0.022, this.player.radius * 1.2) && b.area < width * height * 0.04);
-    const main = [...near].sort((a, b) => b.area - a.area)[0];
+    // A camera that stops at the edge of the map, or does not follow at all, lets the character
+    // leave that place; then it is followed from where it was last.
+    const small = (b: Blob) => b.area < width * height * 0.04;
+    const around = (where: { x: number; y: number }, within: number) =>
+      blobs.filter(b => small(b) && Math.hypot(b.x - where.x, b.y - where.y) < within);
+    const looks = (b: Blob) => !!this.look && alike(this.look, b.colours) > 0.4;
+    let near = around(centre, Math.max(width * 0.022, this.player.radius * 1.2));
+    if (this.look && !near.some(looks) && this.self) {
+      const followed = around(this.self, Math.max(width * 0.05, this.player.radius * 3)).filter(looks);
+      if (followed.length) near = followed;
+    }
+    const main = [...near].sort((a, b) => Number(looks(b)) - Number(looks(a)) || b.area - a.area)[0];
     if (main && !this.look && main.area > 20) this.look = Float32Array.from(main.colours);
-    const own = near.filter(b => this.look ? alike(this.look, b.colours) > 0.4 : b === main);
+    const own = near.filter(b => this.look ? looks(b) : b === main);
     const area = own.reduce((sum, b) => sum + b.area, 0);
     const radius = area ? this.player.radius * 0.85 + Math.max(5, Math.min(width * 0.09, Math.sqrt(area / Math.PI))) * 0.15 : this.player.radius;
-    this.player = { x: centre.x, y: centre.y, radius };
+    if (own.length && main) {
+      // Pieces of one character: their common middle.
+      this.self = { x: own.reduce((sum, b) => sum + b.x * b.area, 0) / area, y: own.reduce((sum, b) => sum + b.y * b.area, 0) / area };
+      this.unseen = 0;
+    } else this.unseen += seconds;
+    // Briefly hidden behind something is not lost; lost for longer, it is assumed back in its usual place.
+    if (this.unseen > 1.5) this.self = undefined;
+    const where = this.self ?? centre;
+    this.player = { x: where.x, y: where.y, radius, seen: own.length > 0 };
     // Keep up with the character turning, growing or changing colour.
     if (main && this.look && alike(this.look, main.colours) > 0.4) this.look = this.look.map((v, k) => v * 0.9 + main.colours[k]! * 0.1);
     else if (main && this.look && main.area > 20 && ++this.strange > 30) this.look = Float32Array.from(main.colours);
@@ -97,18 +126,29 @@ export class World {
       }
     }
     this.tracks = this.tracks.filter(t => t.lost < 4);
-    for (const blob of free) this.tracks.push({ id: ++this.sequence, blob, vx: 0, vy: 0, seen: 1, lost: 0, kind: kindOf(this.profile, blob, width), gap: Infinity, at: { x: blob.x, y: blob.y }, fixed: 0 });
+    for (const blob of free) this.tracks.push({ id: ++this.sequence, blob, vx: 0, vy: 0, seen: 1, lost: 0, kind: kindOf(this.profile, blob, width), gap: Infinity, at: { x: blob.x, y: blob.y }, fixed: 0, closing: 0 });
     for (const track of this.tracks) if (!track.lost) track.gap = Math.min(track.gap, this.gapTo(track));
 
     // Most things in the world are still, so their common movement is ours reversed.
     // Panels near the edges do not move with the world and are left out.
     const steady = this.tracks.filter(t => !t.lost && t.seen > 2 && t.fixed < 0.5
       && t.blob.x > width * 0.18 && t.blob.x < width * 0.82 && t.blob.y > height * 0.15 && t.blob.y < height * 0.85);
+    this.flow = steady.length >= 3 ? { x: median(steady.map(t => t.vx)) * dt, y: median(steady.map(t => t.vy)) * dt } : undefined;
     if (steady.length >= 3) {
       this.ux += (-median(steady.map(t => t.vx)) - this.ux) * 0.4;
       this.uy += (-median(steady.map(t => t.vy)) - this.uy) * 0.4;
       const now = Math.hypot(this.ux, this.uy);
       if (now > width * 0.02) this.speed += (now - this.speed) * (now > this.speed ? 0.2 : 0.02);
+    }
+
+    // What moves by itself toward the character is what hunts it, whatever it looks like.
+    const fast = (this.speed || width * 0.18) * 0.2;
+    for (const track of this.tracks) {
+      if (track.lost || track.seen < 3) continue;
+      const vx = track.vx + this.ux, vy = track.vy + this.uy;
+      const toX = this.player.x - track.blob.x, toY = this.player.y - track.blob.y, distance = Math.hypot(toX, toY);
+      const towards = distance ? (vx * toX + vy * toY) / distance : 0;
+      track.closing = towards > fast && distance < width * 0.35 ? Math.min(2, track.closing + dt) : Math.max(0, track.closing - dt / 2);
     }
   }
 
@@ -131,6 +171,7 @@ export class World {
     // Long walls and very large shapes are in the way whatever they are.
     if (b.elongation > 6 && Math.max(b.x2 - b.x1, b.y2 - b.y1) > width * 0.15) return "obstacle";
     if (size > player * 5) return "obstacle";
+    if (track.closing > 0.4 && size >= player * 0.35) return "threat";
     if (size < player * 0.8) {
       if (this.profile.small !== "seek") return this.profile.small === "avoid" ? "threat" : "ignore";
       // Tiny dull specks are decoration; bright or colourful ones may be worth taking.
@@ -172,7 +213,7 @@ export class World {
       this.heading = { x: way[0], y: way[1] };
     }
 
-    let best: Steering = { dx: 0, dy: 0, target: undefined, nearestThreat: undefined, danger: 0 }, bestScore = -Infinity;
+    let best: Steering = { dx: 0, dy: 0, target: undefined, nearestThreat: undefined, danger: 0, intent: "hold" }, bestScore = -Infinity;
     for (let k = -1; k < 16; k++) {
       const dx = k < 0 ? 0 : Math.cos(k * Math.PI / 8), dy = k < 0 ? 0 : Math.sin(k * Math.PI / 8);
       const ux = dx * speed, uy = dy * speed;
@@ -202,8 +243,9 @@ export class World {
       const score = reward * (0.3 + greed / 10) - danger * (0.3 + caution / 7)
         + (reward < 0.05 ? (explore === "stay" ? (k < 0 ? 0.1 : 0) : 0.08 * (dx * this.heading.x + dy * this.heading.y)) : 0)
         + 0.03 * (dx * this.heading.x + dy * this.heading.y);
-      if (score > bestScore) { bestScore = score; best = { dx, dy, target, nearestThreat: nearest, danger }; }
+      if (score > bestScore) { bestScore = score; best = { dx, dy, target, nearestThreat: nearest, danger, intent: "explore" }; }
     }
+    best.intent = !best.dx && !best.dy ? "hold" : best.target && best.danger < 0.6 ? "toward" : best.nearestThreat && best.danger > 0.05 ? "away" : best.target ? "toward" : "explore";
     this.target = best.target?.id;
     if (best.target && (best.dx || best.dy)) this.heading = { x: best.dx, y: best.dy };
     return best;

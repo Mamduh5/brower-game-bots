@@ -22,6 +22,8 @@ export * from "./agent/reflex.js";
 export * from "./agent/pilot/vision.js";
 export * from "./agent/pilot/world.js";
 export * from "./agent/pilot/profile.js";
+export * from "./agent/pilot/motion.js";
+export * from "./agent/pilot/draw.js";
 export * from "./agent/pilot/pilot.js";
 export * from "./agent/recognize.js";
 export * from "./agent/skills.js";

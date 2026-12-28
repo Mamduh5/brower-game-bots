@@ -170,6 +170,8 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
       response.statusCode = frame ? 200 : 204;
       response.setHeader("content-type", "image/png");
       response.end(frame);
+    } else if (request.method === "GET" && action === "vision") {
+      sendJson(response, 200, coach.inside(requestUrl.searchParams.get("gameKey"), requestUrl.searchParams.get("selection")) ?? {});
     } else if (request.method === "POST" && action === "control") {
       try { sendJson(response, 200, await coach.control(await readRequestJson(request))); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error && !(error instanceof SyntaxError) ? error.message : "Invalid command." }); }

@@ -45,6 +45,14 @@ export class GameCoach {
     return key === null || key === dino.key ? this.browser.frame : undefined;
   }
 
+  /** What the window bot sees and why it acts as it does, for the optional view. */
+  inside(key: string | null, selection: string | null) {
+    const game = this.game;
+    if (game.kind !== "window" || key !== game.key || selection !== game.selection) return undefined;
+    const inside = this.desktop?.inside();
+    return inside && { ...inside, picture: inside.picture ? "data:image/png;base64," + inside.picture.toString("base64") : null };
+  }
+
   async control(raw: Record<string, unknown>) {
     const { action, gameKey, selection, ...details } = raw;
     if (action === "stop") {

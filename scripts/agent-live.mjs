@@ -18,6 +18,8 @@
 // person or another tool standing in for the model, and says nothing about how
 // well a real model plays.
 //
+// --grab-delay <ms> slows the pilot's pictures to what the Windows helper manages.
+//
 // While it runs, a file <out>/say.txt is delivered to the agent as a user
 // message, and a file <out>/stop ends the run.
 import { createHash } from "node:crypto";
@@ -43,7 +45,9 @@ const { values } = parseArgs({ options: {
   profile: { type: "string" },
   // A pattern with one group, read from the page's text for the developer's measurements
   // (a score or a size). The agent never sees it. May be given more than once.
-  watch: { type: "string", multiple: true }
+  watch: { type: "string", multiple: true },
+  // Milliseconds added to every fast picture, to play as slowly as the real Windows capture does.
+  "grab-delay": { type: "string", default: "0" }
 } });
 const zoom = Number(values.zoom);
 // Zooming in leaves the page fewer pixels to lay itself out in, each drawn larger.
@@ -118,6 +122,7 @@ const session = {
    * so frames come from the browser's own stream (about 50 a second).
    */
   async grab(area, outputWidth) {
+    await delay(Number(values["grab-delay"]));
     const whole = decodeFrame(await stream.next(Math.ceil(outputWidth / area.width)));
     const frame = area.width === 1 && area.height === 1 && whole.width <= outputWidth ? whole : viewOf(whole, area, outputWidth);
     return { width: frame.width, height: frame.height, data: frame.data, geometry: "page" };

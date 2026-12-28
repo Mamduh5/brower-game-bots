@@ -36,7 +36,7 @@ export interface DesktopObservation {
   sha256: string;
 }
 /** A reduced, uncompressed picture of part of the window, for the fast play loop. `data` is RGBA. */
-export interface DesktopGrab { width: number; height: number; data: Buffer; geometry: string }
+export interface DesktopGrab { width: number; height: number; data: Buffer; geometry: string; ageMs?: number }
 export interface DesktopHealth { armed: boolean; reason: string | null; heldKeys: string[]; heldButtons: string[] }
 export interface TimelineEvent { atMs: number; action: DesktopAction }
 export interface TimelineTelemetry {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -206,18 +207,72 @@ partial class DesktopBridge {
             };
         }
     }
-    // Part of the window, reduced while it is copied and sent uncompressed: about
-    // 30 a second, for the loop that steers live play. Nothing is written to disk.
+    // Part of the window, reduced while it is copied and sent uncompressed, for the
+    // loop that steers live play. Nothing is written to disk. Reading the screen
+    // waits for the compositor (30 ms or more), so while pictures are being asked
+    // for, a second thread keeps taking them and each request gets the newest one.
+    class Picture { public byte[] Bytes; public int Width, Height; public string Geometry, Request, Problem; public long Number, TakenAt; }
+    static readonly object Pictures = new object();
+    static Thread Camera;
+    static Picture Newest;
+    static double[] Wanted;
+    static long AskedAt, Sent, Taken;
+
     static object Grab(Dictionary<string, object> c) {
         CheckForeground();
         string geometry = GeometryOf();
-        Rect client; Point origin = new Point();
-        if (!GetClientRect(Target, out client) || !ClientToScreen(Target, ref origin) || client.Right <= 0 || client.Bottom <= 0) throw new Exception("Target geometry unavailable");
         double x = Convert.ToDouble(c["x"]), y = Convert.ToDouble(c["y"]), width = Convert.ToDouble(c["width"]), height = Convert.ToDouble(c["height"]);
         if (!(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1.000001 && y + height <= 1.000001)) throw new Exception("Invalid capture area");
-        int left = origin.X + (int)Math.Round(x * client.Right), top = origin.Y + (int)Math.Round(y * client.Bottom);
-        int sw = Math.Max(1, (int)Math.Round(width * client.Right)), sh = Math.Max(1, (int)Math.Round(height * client.Bottom));
-        int w = Math.Max(16, Math.Min(Math.Min(1280, sw), Convert.ToInt32(c["outputWidth"]))), h = Math.Max(1, Math.Min(1280, (int)Math.Round((double)w * sh / sw)));
+        var wanted = new[] { x, y, width, height, Convert.ToDouble(c["outputWidth"]) };
+        string request = RequestKey(wanted);
+        Picture picture;
+        lock (Pictures) {
+            Wanted = wanted; AskedAt = Clock.ElapsedMilliseconds;
+            if (Camera == null) { Camera = new Thread(Film) { IsBackground = true }; Camera.Start(); }
+            Monitor.PulseAll(Pictures);
+            long limit = Clock.ElapsedMilliseconds + 1000;
+            // A picture not handed out before, of this area, and no older than a moment.
+            while (Newest == null || Newest.Number <= Sent || Newest.Request != request || Clock.ElapsedMilliseconds - Newest.TakenAt > 150) {
+                if (Clock.ElapsedMilliseconds >= limit) throw new Exception("Screen copy timed out");
+                Monitor.Wait(Pictures, 20);
+            }
+            picture = Newest; Sent = picture.Number;
+        }
+        CheckForeground();
+        if (picture.Problem != null) throw new Exception(picture.Problem);
+        if (picture.Geometry != geometry || geometry != GeometryOf()) throw new Exception("Window moved during capture");
+        return new { width = picture.Width, height = picture.Height, geometry = geometry, ageMs = Clock.ElapsedMilliseconds - picture.TakenAt, data = Convert.ToBase64String(picture.Bytes) };
+    }
+
+    // Names the window as well as the area, so a picture of a previous window is never handed out.
+    static string RequestKey(double[] wanted) {
+        return Target.ToInt64() + ":" + TargetPid + ":" + string.Join(",", Array.ConvertAll(wanted, v => v.ToString("R", CultureInfo.InvariantCulture)));
+    }
+
+    static void Film() {
+        while (!Closing) {
+            double[] wanted;
+            lock (Pictures) {
+                // Stop looking as soon as nobody has asked for a moment.
+                while (Wanted == null || Clock.ElapsedMilliseconds - AskedAt > 500) Monitor.Wait(Pictures, 200);
+                wanted = Wanted;
+            }
+            var picture = new Picture { TakenAt = Clock.ElapsedMilliseconds, Request = RequestKey(wanted) };
+            try { Take(wanted, picture); }
+            catch (Exception e) { picture.Problem = e.Message; Thread.Sleep(30); }
+            lock (Pictures) { picture.Number = ++Taken; Newest = picture; Monitor.PulseAll(Pictures); }
+        }
+    }
+
+    // Only ever the selected window, and only while it is in front, before and after the copy.
+    static void Take(double[] wanted, Picture picture) {
+        CheckForeground();
+        picture.Geometry = GeometryOf();
+        Rect client; Point origin = new Point();
+        if (!GetClientRect(Target, out client) || !ClientToScreen(Target, ref origin) || client.Right <= 0 || client.Bottom <= 0) throw new Exception("Target geometry unavailable");
+        int left = origin.X + (int)Math.Round(wanted[0] * client.Right), top = origin.Y + (int)Math.Round(wanted[1] * client.Bottom);
+        int sw = Math.Max(1, (int)Math.Round(wanted[2] * client.Right)), sh = Math.Max(1, (int)Math.Round(wanted[3] * client.Bottom));
+        int w = Math.Max(16, Math.Min(Math.Min(1280, sw), (int)wanted[4])), h = Math.Max(1, Math.Min(1280, (int)Math.Round((double)w * sh / sw)));
         var bytes = new byte[w * h * 3];
         using (var bitmap = new Bitmap(w, h, PixelFormat.Format24bppRgb)) {
             using (var graphics = Graphics.FromImage(bitmap)) {
@@ -231,8 +286,8 @@ partial class DesktopBridge {
             try { for (int row = 0; row < h; row++) Marshal.Copy(IntPtr.Add(bits.Scan0, row * bits.Stride), bytes, row * w * 3, w * 3); }
             finally { bitmap.UnlockBits(bits); }
         }
-        CheckForeground(); if (geometry != GeometryOf()) throw new Exception("Window moved during capture");
-        return new { width = w, height = h, geometry = geometry, data = Convert.ToBase64String(bytes) };
+        CheckForeground(); if (picture.Geometry != GeometryOf()) throw new Exception("Window moved during capture");
+        picture.Bytes = bytes; picture.Width = w; picture.Height = h;
     }
     // Chromium browsers draw the page in a child window below their tabs and address bar.
     static object ContentArea() {

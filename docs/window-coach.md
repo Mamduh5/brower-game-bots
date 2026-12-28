@@ -36,7 +36,7 @@ Screenshots of the game page and your messages are sent to the chosen provider. 
 | --- | --- | --- |
 | **Learn** | At every step. | Study a new game, or find out why it fails. |
 | **Adaptive** (default) | For a new objective wording, a screen it does not know, a learned action that stops working, two defeats in a row, and your messages. | Play, filling gaps as they appear. |
-| **Independent** | Never. No provider is even constructed. | Play what is already learned. It stops and says why when it cannot go on. |
+| **Independent** | Never. No provider is even constructed. | Play what is already learned. Where no way of moving was learned it tries the usual controls and keeps them only if the character answers. It stops and says why when it cannot go on, and does not read your objective. |
 
 **Stop after stages cleared** is optional. Without it the number is taken from your objective, which the model reads once; Independent mode can only use a number that was read before or typed here.
 

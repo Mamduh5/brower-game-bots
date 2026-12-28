@@ -104,6 +104,10 @@ export class Reflex {
   moves = 0;
   taps = 0;
   private seen: number[];
+  /** Names of watched colours that currently fill the scene, and so say nothing about where anything is. */
+  blind: string[] = [];
+  /** True when every watched colour is like that: the rule then has nothing to act on. */
+  get useless() { return this.blind.length === this.plan.targets.length; }
   constructor(readonly plan: ReflexPlan) {
     this.x = plan.player.x;
     this.seen = plan.targets.map(() => 0);
@@ -111,7 +115,8 @@ export class Reflex {
 
   telemetry(): string {
     const found = this.plan.targets.map((t, i) => `${t.name || t.role}: seen in ${this.seen[i]}/${this.steps} frames`).join("; ");
-    return `Reflex "${this.plan.description}" ran ${this.steps} frames, ${this.moves} movements, ${this.taps} taps. ${found}`;
+    return `Reflex "${this.plan.description}" ran ${this.steps} frames, ${this.moves} movements, ${this.taps} taps. ${found}` +
+      (this.blind.length ? `. These colours now match the background, so they were ignored: ${this.blind.join(", ")}` : "");
   }
 
   /** `view` is the game area of the latest frame. Returns bounded input in window coordinates. */
@@ -129,6 +134,11 @@ export class Reflex {
         const target = this.plan.targets.findIndex(t => matches(view.data, i, t.colour));
         if (target >= 0) found.push({ x: x / view.width * 1000, y: y / view.height * 1000, target });
       }
+    // A colour sampled from one stage can be the floor of the next. An object never fills
+    // an eighth of the area it moves in, so such a match is scenery, not a thing to react to.
+    const floods = this.plan.targets.map((_, i) => found.filter(f => f.target === i).length > samples * 0.12);
+    this.blind = this.plan.targets.flatMap((t, i) => floods[i] ? [t.name || t.role] : []);
+    for (let i = found.length - 1; i >= 0; i--) if (floods[found[i]!.target]) found.splice(i, 1);
     this.plan.targets.forEach((_, i) => { if (found.some(f => f.target === i)) this.seen[i]!++; });
 
     if (this.plan.type === "tap") {

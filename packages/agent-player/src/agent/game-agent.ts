@@ -3,12 +3,13 @@ import type { DesktopAction, DesktopObservation, DesktopSession, DesktopWindow }
 import { changedFraction, decodeFrame, encodeFrame, fullArea, resemblance, signature, viewOf, type Area, type Frame } from "./frames.js";
 import { addMessage, addNote, goalFor, setGoal, stillThere, type Knowledge } from "./knowledge.js";
 import { playInstructions } from "./prompt.js";
-import { Pilot, type PilotReport } from "./pilot/pilot.js";
+import { annotate } from "./pilot/draw.js";
+import { Pilot, type PilotReport, type PilotView } from "./pilot/pilot.js";
 import { learnExamples, newProfile } from "./pilot/profile.js";
 import { compileAction, describeAction, gameKey, Turn, turnSchema, type AgentMode, type ModelAction, type PilotSpec } from "./protocol.js";
 import { matchWidth, View, type Gray } from "./recognize.js";
 import { buildReflex, Reflex, type ReflexPlan } from "./reflex.js";
-import { addPolicy, bestPolicy, choose, closest, learnScreen, placeOf, recognize, scoreSkill, searchSizes, type Hit, type Policy, type Seen, type Skill } from "./skills.js";
+import { addPolicy, bestPolicy, choose, closest, learnScreen, placeOf, recognize, recognizePanel, scoreSkill, searchSizes, type Hit, type Policy, type Seen, type Skill } from "./skills.js";
 
 export interface BrainRequest {
   name: "turn" | "reply";
@@ -54,6 +55,13 @@ interface Consult {
   settled: boolean;
   result: Promise<{ value: BrainAnswer | undefined; error: unknown }>;
   look: Look; why: string; heard: number; epoch: number;
+}
+/** What the pilot believed at one moment, kept briefly in case something goes wrong. */
+interface Moment { at: number; view: PilotView; frame: Frame }
+/** For showing what the bot sees and why it does what it does. */
+export interface Inside {
+  doing: string; waitingForAi: boolean; live: boolean;
+  view: PilotView | null; reflex: string; picture: Buffer | null;
 }
 /** One life in a live game, steered by the pilot. */
 interface Attempt { pilot: Pilot; seconds: number }
@@ -171,6 +179,17 @@ export class GameAgent {
   aiBackgroundMs = 0;
   /** Model movement orders thrown away because the pilot was steering. */
   stale = 0;
+  /** The spending limit was reached and the run went on without the model. */
+  ranOut = false;
+  private driving = false;
+  private movementAsked = false;
+  private blindAsked = false;
+  private probes = 0;
+  private deafness = 0;
+  private incidents = 0;
+  private trace: Moment[] = [];
+  private shown: Moment | undefined;
+  private watchedUntil = 0;
 
   constructor(private readonly options: AgentOptions) {
     this.transcript = options.transcript ?? [];
@@ -183,6 +202,33 @@ export class GameAgent {
     return { mode: this.mode, aiCalls: this.calls, usd: this.usd, localActions: this.localActions,
       wins: this.wins, losses: this.losses, skillsUsed: { ...this.used }, aiReasons: { ...this.asked },
       aiBlockedMs: Math.round(this.aiBlockedMs), aiBackgroundMs: Math.round(this.aiBackgroundMs), stale: this.stale, pilot: this.pilotReport ?? null };
+  }
+
+  /** What is believed right now. Asking keeps the pictures coming for a few seconds. */
+  inside(): Inside {
+    this.watchedUntil = Date.now() + 3000;
+    const shown = this.driving ? this.shown : undefined;
+    return {
+      doing: this.activity, live: this.driving,
+      waitingForAi: !!this.consult && !this.consult.settled,
+      view: shown?.view ?? null,
+      reflex: this.reflex ? this.reflex.telemetry() : "",
+      picture: shown ? encodeFrame(viewOf(annotate(shown.frame, shown.view), fullArea, 640)) : this.frame ?? null
+    };
+  }
+
+  /** Keep what led up to something that went wrong: decisions, input and pictures, a few seconds of them. */
+  private incident(what: string) {
+    const moments = this.trace;
+    this.trace = [];
+    if (!moments.length || this.incidents >= 12) return;
+    this.incidents++;
+    const end = moments.at(-1)!.at;
+    this.journal("incident", { what, moments: moments.map(m => ({ secondsBefore: Math.round((end - m.at) / 100) / 10, ...m.view,
+      things: m.view.things.filter(t => t.role !== "ignore").slice(0, 8) })) });
+    for (const moment of moments.filter((_, i) => (moments.length - 1 - i) % 3 === 0).slice(-4))
+      this.journal("incident-picture", { what, secondsBefore: Math.round((end - moment.at) / 100) / 10, intent: moment.view.intent },
+        encodeFrame(viewOf(annotate(moment.frame, moment.view), fullArea, 640)));
   }
 
   get objective() { return this.options.objective; }
@@ -342,6 +388,17 @@ export class GameAgent {
       return;
     }
     if (error instanceof BrainError) {
+      if (error.spent && this.mode !== "independent" && this.options.knowledge.skills.length) {
+        // Playing on with what is already learned costs nothing.
+        this.ranOut = true;
+        this.mode = "independent";
+        this.consult = undefined;
+        this.need = undefined;
+        this.study = 0;
+        this.say("bot", `${clip(message, 200)} I am carrying on with what I have learned, with no more AI calls.`);
+        this.journal("mode", { mode: "independent", why: message });
+        return;
+      }
       if (error.spent) { this.finish("assistance", message); return; }
       if (error.retry && ++this.faults <= 3) {
         this.activity = `${clip(message, 200)} Trying again.`;
@@ -547,6 +604,12 @@ export class GameAgent {
       }
     }
 
+    if (skill.kind === "play" && this.cannotMove(skill)) {
+      // Doing nothing was never shown to work here, so it is not treated as a strategy.
+      if (this.mode !== "independent") {
+        if (!this.movementAsked) { this.movementAsked = true; return this.cannot("I have not learned how to move in this game yet: set up the pilot if it needs steering"); }
+      } else if (this.probes < 3) { this.pressed = undefined; return this.probe(); }
+    }
     if (skill.kind === "play" && this.pilotable()) {
       this.pressed = undefined;
       if (!this.attempt) { skill.uses++; this.used[skill.name] = (this.used[skill.name] ?? 0) + 1; }
@@ -570,6 +633,34 @@ export class GameAgent {
     const button = placeOf(hit, skill.advance, 0.75);
     if (!button) return this.cannot(`I cannot find the button I learned on "${skill.name}"`);
     await this.press(look, skill, button.x, button.y, `continue from ${skill.name}`);
+    return true;
+  }
+
+  private cannotMove(skill: Skill) {
+    return !!this.options.session.grab && !this.options.knowledge.pilot && !skill.plays.some(p => p.reflex || p.wins);
+  }
+
+  /**
+   * No way of moving was ever learned and the model may not be asked: try the
+   * usual controls and keep them only if the character visibly answers.
+   */
+  private async probe() {
+    const { knowledge } = this.options;
+    if (!this.probes++) this.say("bot", "I never learned how to move in this game. I am trying the usual controls and watching whether my character answers, with no AI.");
+    const profile = knowledge.pilot = newProfile();
+    let answered = false;
+    try {
+      await this.drive();
+      answered = this.pilotReport?.response === "confirmed";
+    } finally {
+      if (!answered) knowledge.pilot = null;
+      this.options.save();
+    }
+    if (answered) {
+      this.probes = 3;
+      addNote(knowledge, `Found by trying: the character moves with ${profile.control === "pointer" ? "the pointer" : Object.values(profile.keys).join(", ")}.`, "agent");
+      this.options.save();
+    } else if (this.probes >= 3) this.say("bot", "I could not confirm any way of moving here, so I will not pretend to steer. Run once in Adaptive or Learn mode so the AI can work out the controls.");
     return true;
   }
 
@@ -613,9 +704,19 @@ export class GameAgent {
     }
     const plan = this.playing!.policy.reflex;
     if (plan) { this.reflex ??= new Reflex(fitted(plan, (skill.size?.width ?? matchWidth) / hit.image.width)); this.reflexUntil = Date.now() + 2500; }
-    this.activity = `Playing on my own: ${this.reflex?.plan.description ?? "leaving the controls alone"}.`;
+    this.activity = this.reflex ? `Playing on my own: ${this.reflex.plan.description}.`
+      : this.options.knowledge.pilot?.enabled === false ? "Not moving: this game was learned as needing no steering."
+      : "Not moving: I have not learned any way of moving on this screen.";
     this.previous = look.view;
     await this.rest(1200);
+    if (this.reflex?.useless) {
+      this.activity = `Not moving: the colours my rule watches (${this.reflex.blind.join(", ")}) now match the background, so they say nothing about where anything is.`;
+      if (this.mode === "adaptive" && !this.blindAsked) {
+        this.blindAsked = true;
+        this.journal("reflex-blind", { rule: this.reflex.plan.description, colours: this.reflex.blind }, this.frame);
+        return this.cannot("the rule I learned for moving now matches the background");
+      }
+    }
     return true;
   }
 
@@ -840,6 +941,11 @@ export class GameAgent {
     const started = performance.now();
     let previous = started, checked = started, health = started, compared = started, moved = started;
     let reference: Frame | undefined, why = "stopped", choiceAt = 0;
+    let noted = started, traced = started, stillSince = 0, lostSince = 0;
+    const flagged = new Set<string>();
+    const flag = (what: string) => { if (!flagged.has(what)) { flagged.add(what); this.incident(what); } };
+    this.driving = true;
+    this.trace = [];
     try {
       while (!this.stopped && this.phase === "playing") {
         this.input.signal.throwIfAborted();
@@ -850,6 +956,29 @@ export class GameAgent {
         if (!knowledge.pilot?.enabled) { why = "switched off"; break; }
         if (!await pilot.step(this.input.signal)) { why = "the screen dimmed"; break; }
         const latest = pilot.latest!;
+        if (now - traced > 500 || now - started < 100) {
+          traced = now;
+          const view = pilot.view();
+          if (view) {
+            const moment = { at: now, view, frame: latest.frame };
+            this.trace.push(moment);
+            if (this.trace.length > 12) this.trace.shift();
+            if (now < started + 100 || Date.now() < this.watchedUntil) this.shown = moment;
+            this.activity = `Playing in real time: ${view.intent}. ${view.fps} looks a second, ${Math.round(attempt.seconds)}s alive.`;
+            stillSince = view.move.x || view.move.y ? 0 : stillSince || now;
+            lostSince = view.player.seen || view.response === "confirmed" ? 0 : lostSince || now;
+            // A line now and then, so a whole attempt can be followed afterwards.
+            if (now - noted > 2000) {
+              noted = now;
+              this.journal("pilot-state", { intent: view.intent, move: view.move, keys: view.keys, pointer: view.pointer, response: view.response,
+                self: view.player.seen, food: view.things.filter(t => t.role === "food").length, threats: view.things.filter(t => t.role === "threat").length });
+            }
+            if (stillSince && now - stillSince > 6000) flag("standing still for 6 seconds");
+            if (lostSince && now - lostSince > 4000) flag("cannot find my own character");
+            if (view.response === "none") flag("the character did not answer the input");
+          }
+        }
+        if (pilot.deaf) { why = "no response"; break; }
         if (now - health > 500) {
           health = now;
           const state = await session.health();
@@ -873,7 +1002,7 @@ export class GameAgent {
         // Looking for learned screens costs as much as several steering cycles, so it is done sparingly.
         if (now - checked > 1500) {
           checked = now;
-          const hit = recognize({ ...knowledge, skills: knowledge.skills.filter(k => k.kind !== "play") }, new View(latest.frame), this.sizes.slice(0, 1));
+          const hit = recognizePanel({ ...knowledge, skills: knowledge.skills.filter(k => k.kind !== "play") }, latest.frame, this.sizes.slice(0, 1));
           if (hit && hit.skill.kind === "choice") {
             // Upgrades offered in the middle of play.
             if (Date.now() - choiceAt > 2500) {
@@ -881,8 +1010,11 @@ export class GameAgent {
               const pick = [...picks].sort((a, b) => b.value - a.value || Number(b.known) - Number(a.known))[0];
               if (pick) {
                 choiceAt = Date.now();
-                const action: ModelAction = { kind: "click", x: pick.x, y: pick.y, x2: 0, y2: 0, key: "", ms: 80, amount: 0, label: pick.label ?? "an upgrade" };
+                const action: ModelAction = { kind: "click", x: pick.x, y: pick.y, x2: 0, y2: 0, key: "", ms: 80, amount: 0, label: pick.label || "an upgrade" };
+                await pilot.release();
                 for (const input of compileAction(action, this.area)!) await perform(input, latest.geometry);
+                // The pointer is now on the card, not where steering left it.
+                pilot.released();
                 hit.skill.uses++;
                 this.used[hit.skill.name] = (this.used[hit.skill.name] ?? 0) + 1;
                 this.journal("local", { skill: hit.skill.name, kind: "choice", label: action.label, live: true });
@@ -896,10 +1028,26 @@ export class GameAgent {
         if (spare > 8) await delay(spare, undefined, { signal: this.input.signal });
         else await new Promise(resolve => setImmediate(resolve));
       }
+    } catch (error) {
+      this.incident("the run was interrupted: " + clip(String((error as Error).message), 200));
+      throw error;
     } finally {
+      this.driving = false;
       await pilot.release();
       this.pilotReport = pilot.report();
-      this.journal("drive-end", { ...this.pilotReport, why, alive: Math.round(attempt.seconds * 10) / 10 });
+      this.journal("drive-end", { ...this.pilotReport, why, tried: pilot.tried, alive: Math.round(attempt.seconds * 10) / 10 });
+    }
+    if (why === "the screen dimmed" && attempt.seconds > 1.5) this.incident("the attempt ended or a panel opened");
+    else if (why === "the picture stopped moving" || why === "no response") this.incident(why);
+    if (why === "no response") {
+      pilot.restore();
+      this.attempt = undefined;
+      const tried = pilot.tried.length ? ` I ${pilot.tried.join(", then ")}.` : "";
+      if (this.mode === "adaptive" && !this.deafness++) { this.need = "my character does not answer the keys or pointer I send: find out how it is controlled"; return; }
+      const text = `My character does not move although I am sending input.${tried} Click the game once, check it is not paused, then press Resume.`;
+      this.say("bot", text);
+      await this.pause(text);
+      return;
     }
     this.handedBack = why === "the screen dimmed" || why === "the picture stopped moving" || why.startsWith("the model saw");
     if (why.startsWith("the model saw")) this.need = "a screen came up during play that needs a decision";

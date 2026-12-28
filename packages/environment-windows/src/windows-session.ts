@@ -10,7 +10,7 @@ import type { TimelineEvent, TimelineTelemetry } from "@game-bots/environment-sd
 
 const HealthSchema = z.object({ armed: z.boolean(), reason: z.string().nullable(), heldKeys: z.array(z.string()), heldButtons: z.array(z.string()) });
 const CaptureSchema = z.object({ window: DesktopWindowSchema, geometry: z.string(), png: z.string(), capturedAt: z.string() });
-const GrabSchema = z.object({ width: z.number().int().positive().max(1280), height: z.number().int().positive().max(1280), geometry: z.string(), data: z.string() });
+const GrabSchema = z.object({ width: z.number().int().positive().max(1280), height: z.number().int().positive().max(1280), geometry: z.string(), data: z.string(), ageMs: z.number().nonnegative().optional() });
 const TimelineSchema = z.object({ running: z.boolean(), completed: z.number().int().nonnegative(), positionMs: z.number(), maxLatenessMs: z.number(), meanLatenessMs: z.number(), error: z.string().nullable(), samples: z.array(z.object({ index: z.number(), recordedMs: z.number(), scheduledMs: z.number(), dispatchedMs: z.number(), latenessMs: z.number() })).max(512) });
 
 const sessions = new Set<WindowsDesktopSession>();
@@ -110,7 +110,7 @@ export class WindowsDesktopSession implements DesktopSession, DesktopRecorder {
     if (bgr.length !== grab.width * grab.height * 3) throw new Error("Invalid picture from the native helper");
     const data = Buffer.alloc(grab.width * grab.height * 4, 255);
     for (let from = 0, to = 0; from < bgr.length; from += 3, to += 4) { data[to] = bgr[from + 2]!; data[to + 1] = bgr[from + 1]!; data[to + 2] = bgr[from]!; }
-    return { width: grab.width, height: grab.height, geometry: grab.geometry, data };
+    return { width: grab.width, height: grab.height, geometry: grab.geometry, data, ...(grab.ageMs === undefined ? {} : { ageMs: grab.ageMs }) };
   }
   async health(): Promise<DesktopHealth> { return HealthSchema.parse(await this.request({ op: "health" })); }
   async contentArea() {

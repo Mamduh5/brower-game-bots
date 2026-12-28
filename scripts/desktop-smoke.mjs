@@ -49,6 +49,17 @@ try {
   const events = await readFile(log, "utf8");
   for (const pattern of [/button-down Left/, /button-down Right/, /button-down Middle/, /key-down W/, /key-up W/, /key-down Space/, /wheel -120/, /key-down ControlKey/]) assert.match(events, pattern);
   results.push("Visible capture, left/right/middle, keys/chord, overlapping input, relative movement, drag, wheel");
+  // The fast pictures that live play steers by.
+  const whole = { x: 0, y: 0, width: 1, height: 1 };
+  const pictures = [];
+  for (let i = 0; i < 5; i++) pictures.push(await session.grab(whole, 320));
+  for (const picture of pictures) {
+    assert.equal(picture.width, 320); assert.equal(picture.data.length, picture.width * picture.height * 4);
+    assert.ok(new Set(picture.data.subarray(0, 60000)).size > 2, "The picture shows the window");
+    assert.ok(picture.ageMs <= 200, "The picture is current: " + picture.ageMs + " ms old");
+  }
+  assert.equal((await session.grab({ x: 0, y: 0, width: .5, height: .5 }, 200)).width, 200);
+  results.push("Fast pictures: right size and area, current, showing the window");
   const cancel = new AbortController();
   const holding = session.execute({ kind: "hold", keys: ["KeyW"], buttons: ["left"], durationMs: 5000 }, observation.geometry, cancel.signal);
   const interrupted = assert.rejects(holding); await wait(150); cancel.abort(); await interrupted;
@@ -60,6 +71,8 @@ try {
     assert.equal((await session.health()).armed, false);
     assert.match((await session.health()).reason, /focus/);
     await assertReleased("Unexpected foreground-window change releases input");
+    await assert.rejects(session.grab(whole, 320), /focus/);
+    results.push("No picture is given of anything while another window is in front");
   } finally { other.stdin.write("close\n"); other.stdin.end(); }
   await command("activate"); await session.resume(); observation = await session.observe();
   await act({ kind: "key-down", key: "KeyW" }); await command("move-window");
