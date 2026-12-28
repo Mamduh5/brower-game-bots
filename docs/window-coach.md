@@ -55,7 +55,8 @@ Skills carry over to a window of another size or shape and to another browser zo
 
 - Switch to the coach page and write anything: a correction, an explanation or a question. Switching away pauses input. A new message resumes it. Independent mode cannot read messages, apart from plain stop and pause words.
 - The model works out menus and controls by trying them and comparing screenshots. It asks you when it is stuck.
-- For fast moments it sets up a small local controller (a "reflex") that follows coloured objects or taps a key, with no model calls. It is simple colour tracking, so it suits some games and not others.
+- In games with free movement it sets up the [real-time pilot](real-time-pilot.md), a local loop that steers many times a second while the model is only consulted now and then.
+- For simpler fast moments it sets up a small local controller (a "reflex") that follows coloured objects or taps a key, with no model calls. It is simple colour tracking, so it suits some games and not others.
 - Press **F8** or choose **Stop** to stop. Control, Alt and function keys are never sent.
 - A run stops at the minutes limit (30 by default) or the spending limit.
 - The run panel shows AI calls, estimated cost, actions taken on its own, stages cleared, defeats and why the model was asked.
@@ -80,4 +81,4 @@ node scripts/agent-live.mjs --url "<game url>" --objective "<what you want>" --a
 
 ## Limits
 
-The model takes about 4 to 16 seconds per decision, so games that need fast reactions depend on the reflex, and a round can be lost before it reacts. It reads small text well but can still be wrong, so check important answers. Skills suit games whose screens can be told apart by fixed pictures; a game whose menus or cards are animated all the time, or that is played in 3D, has not been tried and may not work. Only one game has been learned this way so far. Results are in the [skill learning record](skill-learning.md). The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.
+The model takes about 4 to 23 seconds per decision, so games that need fast reactions depend on the pilot or the reflex, which have [their own limits](real-time-pilot.md#limits). It reads small text well but can still be wrong, so check important answers. Skills suit games whose screens can be told apart by fixed pictures; a game whose menus or cards are animated all the time, or that is played in 3D, has not been tried and may not work. Three web games have been tried. Results are in the [skill learning record](skill-learning.md). The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.

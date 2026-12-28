@@ -82,11 +82,18 @@ export function buildRequest(provider: AgentProvider, model: string, key: string
       ] }],
       generationConfig: {
         thinkingConfig: { thinkingLevel: model.includes("lite") ? "MINIMAL" : "LOW" }, maxOutputTokens: maxOutput,
-        responseMimeType: "application/json", responseJsonSchema: request.schema,
+        responseMimeType: "application/json", responseJsonSchema: unbounded(request.schema),
         ...(parts.length ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {})
       }
     }
   };
+}
+
+/** Gemini refuses a schema of this size when it also carries list limits; replies are trimmed on arrival instead. */
+function unbounded(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(unbounded);
+  if (!schema || typeof schema !== "object") return schema;
+  return Object.fromEntries(Object.entries(schema).filter(([key]) => key !== "maxItems").map(([key, value]) => [key, unbounded(value)]));
 }
 
 interface Decoded { value: unknown; input: number; output: number }

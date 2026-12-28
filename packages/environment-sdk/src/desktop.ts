@@ -35,6 +35,8 @@ export interface DesktopObservation {
   png: Buffer;
   sha256: string;
 }
+/** A reduced, uncompressed picture of part of the window, for the fast play loop. `data` is RGBA. */
+export interface DesktopGrab { width: number; height: number; data: Buffer; geometry: string }
 export interface DesktopHealth { armed: boolean; reason: string | null; heldKeys: string[]; heldButtons: string[] }
 export interface TimelineEvent { atMs: number; action: DesktopAction }
 export interface TimelineTelemetry {
@@ -48,6 +50,8 @@ export interface DesktopSession {
   observe(): Promise<DesktopObservation>;
   /** Same bounded raster pipeline as recorded Macro evidence. */
   observeMacro?(): Promise<DesktopObservation>;
+  /** `area` is fractions of the client area; `width` is the picture's width in pixels. */
+  grab?(area: { x: number; y: number; width: number; height: number }, width: number): Promise<DesktopGrab>;
   execute(action: DesktopAction, geometry: string, signal: AbortSignal): Promise<void>;
   /** Native monotonic replay. Returns the dispatched prefix even after interruption. */
   executeTimeline?(events: readonly TimelineEvent[], geometry: string, signal: AbortSignal, progress?: (value: TimelineTelemetry) => void): Promise<TimelineTelemetry>;

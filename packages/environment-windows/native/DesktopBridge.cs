@@ -34,6 +34,10 @@ partial class DesktopBridge {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int n);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sx, int sy, int sourceWidth, int sourceHeight, int operation);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int mode);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
@@ -160,6 +164,7 @@ partial class DesktopBridge {
             CheckForeground(); if (geometry != GeometryOf()) throw new Exception("Window moved during capture");
             return new { window = w, geometry = geometry, png = Convert.ToBase64String(bytes), capturedAt = DateTime.UtcNow.ToString("o") };
         }
+        if (op == "grab") return Grab(c);
         if (op != "input") throw new Exception("Unknown operation");
         if (TimelineRunning && Thread.CurrentThread != TimelineThread) throw new Exception("A timeline owns input");
         CheckActive();
@@ -200,6 +205,34 @@ partial class DesktopBridge {
                 { "bounds", new Dictionary<string, object> { { "x", p.X }, { "y", p.Y }, { "width", r.Right }, { "height", r.Bottom } } }
             };
         }
+    }
+    // Part of the window, reduced while it is copied and sent uncompressed: about
+    // 30 a second, for the loop that steers live play. Nothing is written to disk.
+    static object Grab(Dictionary<string, object> c) {
+        CheckForeground();
+        string geometry = GeometryOf();
+        Rect client; Point origin = new Point();
+        if (!GetClientRect(Target, out client) || !ClientToScreen(Target, ref origin) || client.Right <= 0 || client.Bottom <= 0) throw new Exception("Target geometry unavailable");
+        double x = Convert.ToDouble(c["x"]), y = Convert.ToDouble(c["y"]), width = Convert.ToDouble(c["width"]), height = Convert.ToDouble(c["height"]);
+        if (!(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1.000001 && y + height <= 1.000001)) throw new Exception("Invalid capture area");
+        int left = origin.X + (int)Math.Round(x * client.Right), top = origin.Y + (int)Math.Round(y * client.Bottom);
+        int sw = Math.Max(1, (int)Math.Round(width * client.Right)), sh = Math.Max(1, (int)Math.Round(height * client.Bottom));
+        int w = Math.Max(16, Math.Min(Math.Min(1280, sw), Convert.ToInt32(c["outputWidth"]))), h = Math.Max(1, Math.Min(1280, (int)Math.Round((double)w * sh / sw)));
+        var bytes = new byte[w * h * 3];
+        using (var bitmap = new Bitmap(w, h, PixelFormat.Format24bppRgb)) {
+            using (var graphics = Graphics.FromImage(bitmap)) {
+                IntPtr screen = GetDC(IntPtr.Zero), dc = graphics.GetHdc();
+                try {
+                    SetStretchBltMode(dc, 4);
+                    if (!StretchBlt(dc, 0, 0, w, h, screen, left, top, sw, sh, 0x00CC0020)) throw new Exception("Screen copy failed");
+                } finally { graphics.ReleaseHdc(dc); ReleaseDC(IntPtr.Zero, screen); }
+            }
+            var bits = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try { for (int row = 0; row < h; row++) Marshal.Copy(IntPtr.Add(bits.Scan0, row * bits.Stride), bytes, row * w * 3, w * 3); }
+            finally { bitmap.UnlockBits(bits); }
+        }
+        CheckForeground(); if (geometry != GeometryOf()) throw new Exception("Window moved during capture");
+        return new { width = w, height = h, geometry = geometry, data = Convert.ToBase64String(bytes) };
     }
     // Chromium browsers draw the page in a child window below their tabs and address bar.
     static object ContentArea() {

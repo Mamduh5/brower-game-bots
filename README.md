@@ -10,6 +10,8 @@ For a fresh checkout use Node 22.13+ and pnpm 10, then `pnpm install --frozen-lo
 
 Read the [milestone results and all Dino scores](docs/coach-milestone.md), [Dino guide](docs/coach.md) and [optional paid reviews](docs/coach-providers.md). The earlier browser dashboard is under **Runs & reports** at `/index.html`. The desktop tools remain at `/desktop.html`.
 
+Games that need fast movement are steered by a local [real-time pilot](docs/real-time-pilot.md).
+
 ## Existing agents
 
 Production-oriented modular monolith for browser and Windows desktop game automation with two specialized agents:

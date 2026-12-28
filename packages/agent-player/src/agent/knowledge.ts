@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { resemblance, signature, around, type Frame } from "./frames.js";
 import type { ModelAction } from "./protocol.js";
+import { PilotProfile } from "./pilot/profile.js";
 import { ReflexPlan } from "./reflex.js";
 import { Card, Skill } from "./skills.js";
 
@@ -13,11 +14,13 @@ export const Knowledge = z.object({
   /** Screens the bot can handle by itself. */
   skills: z.array(Skill).max(30).default([]),
   cards: z.array(Card).max(60).default([]),
+  /** How live play is steered, when this game needs it. */
+  pilot: PilotProfile.nullable().default(null),
   /** Objectives the model has read, with the stage clears each asks for (0: none). */
   goals: z.array(z.object({ objective: z.string().max(500), wins: z.number().int().min(0).max(100) })).max(20).default([])
 });
 export type Knowledge = z.infer<typeof Knowledge>;
-export const emptyKnowledge = (): Knowledge => ({ notes: [], messages: [], reflex: null, skills: [], cards: [], goals: [] });
+export const emptyKnowledge = (): Knowledge => ({ notes: [], messages: [], reflex: null, skills: [], cards: [], pilot: null, goals: [] });
 
 const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 

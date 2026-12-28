@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DesktopKeySchema, type DesktopAction } from "@game-bots/environment-sdk";
 import type { Area } from "./frames.js";
+import { explorations, roles, triggers } from "./pilot/profile.js";
 
 /** The kinds of screen a game has, as far as the local skills care. */
 export const screenKinds = ["menu", "play", "choice", "win", "loss", "other"] as const;
@@ -21,6 +22,8 @@ export type AgentMode = typeof agentModes[number];
  */
 const text = (max: number) => z.string().catch("").transform(v => v.trim().slice(0, max));
 const coordinate = z.number().finite().catch(500).transform(v => Math.max(0, Math.min(1000, v)));
+/** A list the model may overfill: the extra is dropped rather than losing the whole list. */
+const list = <T extends z.ZodTypeAny>(item: T, max: number) => z.array(item).transform(values => values.slice(0, max) as z.output<T>[]).catch([]);
 const whole = (min: number, max: number) => z.number().finite().catch(0).transform(v => Math.round(Math.max(min, Math.min(max, v))));
 
 const actionKinds = ["click", "double_click", "move", "drag", "key", "scroll", "look", "wait"] as const;
@@ -36,7 +39,7 @@ const Reflex = z.object({
   description: text(200),
   region: z.object({ x1: coordinate, y1: coordinate, x2: coordinate, y2: coordinate }),
   player: Point,
-  targets: z.array(z.object({ x: coordinate, y: coordinate, role: z.enum(["seek", "avoid"]), name: text(40) })).max(6).catch([]),
+  targets: list(z.object({ x: coordinate, y: coordinate, role: z.enum(["seek", "avoid"]), name: text(40) }), 6),
   control: z.enum(["pointer", "keys", "key", "click"]).catch("pointer"),
   left_key: text(20), right_key: text(20), key: text(20),
   seconds: whole(0, 60)
@@ -49,27 +52,50 @@ const noScreen = { name: "", kind: "other" as const, anchors: [], advance: { x: 
 const Screen = z.object({
   name: text(60),
   kind: z.enum(screenKinds).catch("other"),
-  anchors: z.array(z.object(rect)).max(3).catch([]),
+  anchors: list(z.object(rect), 3),
   advance: Point.catch({ x: 0, y: 0 }),
-  options: z.array(z.object({ ...rect, label: text(80), value: whole(0, 10) })).max(6).catch([])
+  options: list(z.object({ ...rect, label: text(80), value: whole(0, 10) }), 6)
 });
+
+const noPilot = {
+  use: "keep" as const, control: "keys" as const, up: "", down: "", left: "", right: "", aim_at_threats: false, player: { x: 500, y: 500 },
+  things: [], unknown_small: "seek" as const, unknown_large: "avoid" as const, explore: "wander" as const, caution: 5, greed: 5, abilities: [], ignore: []
+};
+/** How the fast local loop should play, taught by the model. */
+const PilotSpec = z.object({
+  use: z.enum(["keep", "on", "off"]).catch("keep"),
+  control: z.enum(["keys", "pointer"]).catch("keys"),
+  up: text(20), down: text(20), left: text(20), right: text(20),
+  aim_at_threats: z.boolean().catch(false),
+  player: Point.catch({ x: 500, y: 500 }),
+  things: list(z.object({ ...rect, name: text(40), role: z.enum(roles).catch("ignore") }), 12),
+  unknown_small: z.enum(["seek", "avoid", "ignore"]).catch("seek"),
+  unknown_large: z.enum(["avoid", "ignore"]).catch("avoid"),
+  explore: z.enum(explorations).catch("wander"),
+  caution: whole(0, 10), greed: whole(0, 10),
+  abilities: list(z.object({ key: text(20), when: z.enum(triggers).catch("often") }), 6),
+  ignore: list(z.object(rect), 12)
+});
+export type PilotSpec = z.infer<typeof PilotSpec>;
 
 export const Turn = z.object({
   scene: text(600),
   assessment: z.enum(["worked", "partly", "no_effect", "failed", "none"]).catch("none"),
   assessment_note: text(300),
   plan: text(600),
-  actions: z.array(ModelAction).max(8).catch([]),
+  actions: list(ModelAction, 8),
   reflex: Reflex,
   memo: text(1500).default(""),
   wait_ms: whole(0, 15_000),
   status: z.enum(["continue", "done", "ask", "pause"]),
   say: text(1200),
-  remember: z.array(text(300)).max(5).catch([]),
+  remember: list(text(300), 5),
   screen: Screen.catch(noScreen).default(noScreen),
   goal_wins: whole(0, 100).default(0),
-  choices: z.array(z.object({ label: text(80), value: whole(0, 10) })).max(12).catch([]).default([]),
-  mode: z.enum(["keep", ...agentModes]).catch("keep").default("keep")
+  choices: list(z.object({ label: text(80), value: whole(0, 10) }), 12).default([]),
+  mode: z.enum(["keep", ...agentModes]).catch("keep").default("keep"),
+  pilot: PilotSpec.catch(noPilot).default(noPilot),
+  general: list(text(300), 3).default([])
 });
 export type Turn = z.infer<typeof Turn>;
 
@@ -115,7 +141,22 @@ export const turnSchema = object({
   }),
   goal_wins: number,
   choices: { type: "array", maxItems: 12, items: object({ label: string, value: number }) },
-  mode: choice(["keep", ...agentModes])
+  mode: choice(["keep", ...agentModes]),
+  pilot: object({
+    use: choice(["keep", "on", "off"]),
+    control: choice(["keys", "pointer"]),
+    up: string, down: string, left: string, right: string,
+    aim_at_threats: { type: "boolean" },
+    player: point,
+    things: { type: "array", maxItems: 12, items: object({ x1: number, y1: number, x2: number, y2: number, name: string, role: choice(roles) }) },
+    unknown_small: choice(["seek", "avoid", "ignore"]),
+    unknown_large: choice(["avoid", "ignore"]),
+    explore: choice(explorations),
+    caution: number, greed: number,
+    abilities: { type: "array", maxItems: 6, items: object({ key: string, when: choice(triggers) }) },
+    ignore: { type: "array", maxItems: 12, items: box }
+  }),
+  general: { type: "array", maxItems: 3, items: string }
 });
 
 /** A chat reply when no run is active. */

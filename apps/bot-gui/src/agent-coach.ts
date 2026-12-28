@@ -8,6 +8,8 @@ import type { DesktopSession, DesktopWindow } from "@game-bots/environment-sdk";
 import { RunJournal } from "./agent-journal.js";
 import { VisionBrain } from "./agent-model.js";
 import { GameStore, type GameRecord } from "./game-store.js";
+import { lessonBook } from "./lesson-book.js";
+import path from "node:path";
 
 const Command = z.object({
   action: z.enum(["start", "instruct", "pause", "resume", "forget", "reset"]),
@@ -36,6 +38,7 @@ export class AgentCoach {
   readonly selection = randomUUID();
   private readonly record: GameRecord;
   private readonly store: GameStore;
+  private readonly lessons: ReturnType<typeof lessonBook>;
   private readonly transcript: Line[] = [];
   private agent: GameAgent | undefined;
   private task: Promise<void> | undefined;
@@ -51,6 +54,7 @@ export class AgentCoach {
   constructor(private readonly root: string, private readonly window: DesktopWindow, name: string | undefined,
     private readonly create: () => DesktopSession, private readonly brain: BrainFactory = () => new VisionBrain(root)) {
     this.store = new GameStore(root);
+    this.lessons = lessonBook(path.join(root, "data", "coach", "lessons.json"));
     this.record = this.store.open(window, name);
   }
 
@@ -69,7 +73,10 @@ export class AgentCoach {
       ...knowledge.skills.map(k => ({ id: k.id, source: "skill", status: k.status, detail:
         `${k.name} (${k.kind}): used ${k.uses} times on its own` + (k.kind === "play" ? `, ${k.plays.map(p => `${p.reflex?.description ?? "leave controls alone"} ${p.wins} won/${p.losses} lost`).join("; ")}` : "") })),
       ...knowledge.cards.map((card, i) => ({ id: "card-" + i, source: "choice", status: `value ${card.value}/10`, detail: card.label })),
-      ...(knowledge.reflex ? [{ id: "reflex", source: "learned", status: "reflex", detail: knowledge.reflex.description }] : [])
+      ...(knowledge.reflex ? [{ id: "reflex", source: "learned", status: "reflex", detail: knowledge.reflex.description }] : []),
+      ...(knowledge.pilot?.kinds ?? []).map((k, i) => ({ id: "kind-" + i, source: k.source === "experience" ? "from experience" : "learned",
+        status: k.role === "by_size" ? "food or threat by size" : k.role, detail: `${k.name}: taken ${k.eaten} times, near at ${k.deaths} defeats` })),
+      ...this.lessons.list().map((text, i) => ({ id: "lesson-" + i, source: "all games", status: "lesson", detail: text }))
     ];
     return {
       game: this.game, phase: this.phase, objective: this.record.objective, score: null,
@@ -83,6 +90,11 @@ export class AgentCoach {
       conversation: this.transcript.slice(-30),
       knowledge: saved, results: this.record.results,
       metrics: agent ? {
+        ...(agent.pilotReport ? {
+          looksPerSecond: agent.pilotReport.fps, reactionMs: `${agent.pilotReport.reaction[0]} typical, ${agent.pilotReport.reaction[1]} slow`,
+          timeMoving: Math.round(agent.pilotReport.moving * 100) + "%", takenThisAttempt: agent.pilotReport.eaten
+        } : {}),
+        waitingForAi: Math.round(agent.aiBlockedMs / 1000) + "s", lateAiOrdersDropped: agent.stale,
         aiCalls: agent.calls, estimatedCost: "$" + agent.usd.toFixed(4), localActions: agent.localActions,
         stagesCleared: agent.wins, losses: agent.losses,
         aiAskedBecause: Object.entries(agent.asked).map(([why, n]) => `${why} ×${n}`).join(", ") || "never"
@@ -112,6 +124,10 @@ export class AgentCoach {
       const card = /^card-(\d+)$/.exec(id ?? "");
       if (card) k.cards.splice(Number(card[1]), 1);
       if (id === "reflex") k.reflex = null;
+      const kind = /^kind-(\d+)$/.exec(id ?? "");
+      if (kind) k.pilot?.kinds.splice(Number(kind[1]), 1);
+      const lesson = /^lesson-(\d+)$/.exec(id ?? "");
+      if (lesson) this.lessons.remove(Number(lesson[1]));
       this.store.save(this.record);
       this.message = "Removed.";
       return;
@@ -206,7 +222,7 @@ export class AgentCoach {
       this.transcript.push({ at: new Date().toISOString(), from: "you", text: objective });
       const agent = new GameAgent({
         session, window: live, objective, knowledge: this.record.knowledge, brain, journal,
-        transcript: this.transcript, save: () => this.store.save(this.record), mode, ...(minutes ? { minutes } : {}), ...(wins ? { wins } : {})
+        transcript: this.transcript, lessons: this.lessons, save: () => this.store.save(this.record), mode, ...(minutes ? { minutes } : {}), ...(wins ? { wins } : {})
       });
       this.agent = agent;
       this.runs++;

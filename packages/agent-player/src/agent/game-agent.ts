@@ -3,7 +3,9 @@ import type { DesktopAction, DesktopObservation, DesktopSession, DesktopWindow }
 import { changedFraction, decodeFrame, encodeFrame, fullArea, resemblance, signature, viewOf, type Area, type Frame } from "./frames.js";
 import { addMessage, addNote, goalFor, setGoal, stillThere, type Knowledge } from "./knowledge.js";
 import { playInstructions } from "./prompt.js";
-import { compileAction, describeAction, Turn, turnSchema, type AgentMode, type ModelAction } from "./protocol.js";
+import { Pilot, type PilotReport } from "./pilot/pilot.js";
+import { learnExamples, newProfile } from "./pilot/profile.js";
+import { compileAction, describeAction, gameKey, Turn, turnSchema, type AgentMode, type ModelAction, type PilotSpec } from "./protocol.js";
 import { matchWidth, View, type Gray } from "./recognize.js";
 import { buildReflex, Reflex, type ReflexPlan } from "./reflex.js";
 import { addPolicy, bestPolicy, choose, closest, learnScreen, placeOf, recognize, scoreSkill, searchSizes, type Hit, type Policy, type Seen, type Skill } from "./skills.js";
@@ -42,9 +44,19 @@ export interface AgentOptions {
   patienceMs?: number;
   /** Shared with the owner so a conversation survives from run to run. */
   transcript?: Line[];
+  /** Lessons that hold across games, shared by every game the bot plays. */
+  lessons?: { list(): readonly string[]; add(text: string): void };
 }
 
-interface Look { full: Frame; view: Frame; geometry: string }
+interface Look { view: Frame; geometry: string }
+/** A model call in flight, with what it was asked about. */
+interface Consult {
+  settled: boolean;
+  result: Promise<{ value: BrainAnswer | undefined; error: unknown }>;
+  look: Look; why: string; heard: number; epoch: number;
+}
+/** One life in a live game, steered by the pilot. */
+interface Attempt { pilot: Pilot; seconds: number }
 interface Done { n: number; did: string; changed: number | null; verdict: string }
 const identity = (a: DesktopWindow, b: DesktopWindow) =>
   a.handle === b.handle && a.pid === b.pid && a.processStartedAt === b.processStartedAt && a.processName === b.processName;
@@ -144,6 +156,21 @@ export class GameAgent {
   private doneOnce = false;
   private faults = 0;
   private activeMs = 0;
+  private attempt: Attempt | undefined;
+  private consult: Consult | undefined;
+  private justEnded: Attempt | undefined;
+  /** The pilot gave the screen up as no longer live. Cleared when something is pressed. */
+  private handedBack = false;
+  /** What the screen looked like shortly before the last attempt ended. */
+  private review: Frame | undefined;
+  private lastConsult = 0;
+  /** The last attempt's measurements. */
+  pilotReport: PilotReport | undefined;
+  /** Time the game waited on the model, and time the model was thinking while the pilot played. */
+  aiBlockedMs = 0;
+  aiBackgroundMs = 0;
+  /** Model movement orders thrown away because the pilot was steering. */
+  stale = 0;
 
   constructor(private readonly options: AgentOptions) {
     this.transcript = options.transcript ?? [];
@@ -154,7 +181,8 @@ export class GameAgent {
   get target() { return this.options.wins ?? goalFor(this.options.knowledge, this.options.objective) ?? 0; }
   get metrics() {
     return { mode: this.mode, aiCalls: this.calls, usd: this.usd, localActions: this.localActions,
-      wins: this.wins, losses: this.losses, skillsUsed: { ...this.used }, aiReasons: { ...this.asked } };
+      wins: this.wins, losses: this.losses, skillsUsed: { ...this.used }, aiReasons: { ...this.asked },
+      aiBlockedMs: Math.round(this.aiBlockedMs), aiBackgroundMs: Math.round(this.aiBackgroundMs), stale: this.stale, pilot: this.pilotReport ?? null };
   }
 
   get objective() { return this.options.objective; }
@@ -291,6 +319,7 @@ export class GameAgent {
     const bounds = await session.contentArea?.().catch(() => null);
     this.area = bounds ?? pageArea(this.options.window);
     this.journal("view", { area: this.area, found: !!bounds });
+    this.attempt?.pilot.reset();
     // The screen may have changed while paused.
     this.previous = undefined;
     this.pressed = undefined;
@@ -345,7 +374,7 @@ export class GameAgent {
       throw new Error("Paused");
     }
     const full = decodeFrame(image.png);
-    return { full, view: viewOf(full, this.area, small ? 320 : 1280), geometry: image.geometry };
+    return { view: viewOf(full, this.area, small ? 320 : 1280), geometry: image.geometry };
   }
 
   private async perform(action: DesktopAction, geometry: string) {
@@ -368,6 +397,14 @@ export class GameAgent {
   }
 
   private async step() {
+    // An answer still on its way from live play is taken before anything else is asked.
+    if (this.consult && (this.consult.settled || this.newMessages || this.need || this.mode === "learn")) {
+      const consult = this.consult;
+      await this.whileWaiting(() => consult.settled);
+      if (this.stopped || this.phase !== "playing") return;
+      await this.take(consult);
+      if (this.phase !== "playing") return;
+    }
     const look = await this.look();
     this.frame = encodeFrame(look.view);
     const changed = this.previous ? changedFraction(this.previous, look.view) : null;
@@ -381,6 +418,11 @@ export class GameAgent {
     if (this.doneOnce) this.need ??= "confirming the objective is done";
     if (this.study) this.need ??= "working out repeated defeats";
     if (this.mode !== "learn" && !this.newMessages && !this.need && await this.local(look, view)) return;
+    // Learning does not mean standing still: a live screen already known is played while the model looks on.
+    if (this.mode === "learn" && !this.newMessages && !this.need && this.pilotable()) {
+      const hit = await this.find(view);
+      if (hit?.skill.kind === "play") { await this.drive(); return; }
+    }
     if (this.stopped || this.phase !== "playing") return;
     const why = this.newMessages ? "a message from the user" : this.need ?? "learning this game";
     if (this.study) this.study--;
@@ -391,7 +433,7 @@ export class GameAgent {
       this.finish("assistance", `I cannot continue on my own: ${why}. Use Adaptive or Learn mode so I can learn this.`);
       return;
     }
-    if (changed !== null) this.still = changed < 0.004 ? this.still + 1 : 0;
+    if (changed !== null) this.still = changed < 0.004 && !this.pilotable() ? this.still + 1 : 0;
     if (this.still >= 9) {
       this.still = 0;
       const question = "The screen has not reacted to my last several attempts. Can you tell me how this is operated, or what I should do?";
@@ -400,7 +442,7 @@ export class GameAgent {
       await this.pause(question);
       return;
     }
-    await this.think(look, changed, view, why);
+    await this.think(look, changed, why);
   }
 
   private answerWithoutModel() {
@@ -441,6 +483,14 @@ export class GameAgent {
   private async local(look: Look, view: View): Promise<boolean> {
     const hit = await this.find(view);
     if (!hit) {
+      // In a live game an unfamiliar, moving picture is usually play itself: steer it rather than stand still.
+      const moving = !!this.pressed || !!this.previous && changedFraction(this.previous, look.view) > 0.01;
+      if (this.pilotable() && !this.handedBack && moving) {
+        if (this.pressed) { scoreSkill(this.pressed.skill, true); this.pressed = undefined; this.options.save(); }
+        this.unknownSince = undefined;
+        await this.drive();
+        return true;
+      }
       // The screen gave way to something else, so the last press did its job.
       if (this.pressed) { scoreSkill(this.pressed.skill, true); this.pressed = undefined; this.options.save(); }
       // Effects and transitions hide a screen for a moment.
@@ -458,12 +508,15 @@ export class GameAgent {
     if (skill.kind === "win" || skill.kind === "loss") {
       this.outcome(skill.kind);
       if (this.phase !== "playing") return true;
-      if (skill.kind === "loss" && this.mode === "independent" && this.lossStreak >= 5) {
+      // A live game piloted locally ends in defeat as a matter of course.
+      if (this.pilotable()) {
+        if (skill.kind === "loss" && this.reviewDue()) return this.cannot("reviewing how the attempt ended");
+      } else if (skill.kind === "loss" && this.mode === "independent" && this.lossStreak >= 5) {
         this.finish("assistance", "I lost five times in a row with what I know. Use Adaptive or Learn mode so I can find a better way.");
         return true;
       }
       // Ask for help with repeated defeats, less and less often, then stop and say so.
-      if (skill.kind === "loss" && this.mode === "adaptive" && this.lossStreak >= this.nextStudy) {
+      if (!this.pilotable() && skill.kind === "loss" && this.mode === "adaptive" && this.lossStreak >= this.nextStudy) {
         if (this.studies >= 3) {
           const text = `I lost ${this.lossStreak} times in a row and three rounds of AI help did not change that. Tell me what to try, or play this part yourself and start me again.`;
           this.say("bot", text);
@@ -494,6 +547,12 @@ export class GameAgent {
       }
     }
 
+    if (skill.kind === "play" && this.pilotable()) {
+      this.pressed = undefined;
+      if (!this.attempt) { skill.uses++; this.used[skill.name] = (this.used[skill.name] ?? 0) + 1; }
+      await this.drive();
+      return true;
+    }
     if (skill.kind === "play") return this.play(look, hit);
     // A choice in the middle of a stage does not end the way of playing it.
     if (skill.kind !== "choice") this.playing = undefined;
@@ -515,6 +574,7 @@ export class GameAgent {
   }
 
   private async press(look: Look, skill: Skill, x: number, y: number, label: string) {
+    this.handedBack = false;
     const action: ModelAction = { kind: "click", x, y, x2: 0, y2: 0, key: "", ms: 80, amount: 0, label };
     for (const input of compileAction(action, this.area)!) await this.perform(input, look.geometry);
     await this.options.session.releaseAll();
@@ -581,6 +641,7 @@ export class GameAgent {
     this.steered = 0;
     this.playing = undefined;
     this.reflex = undefined;
+    this.closeAttempt(kind === "loss");
     this.options.save();
     this.journal("outcome", { result: kind, wins: this.wins, losses: this.losses, how }, this.frame);
     if (kind === "win" && this.target && this.wins >= this.target)
@@ -600,6 +661,22 @@ export class GameAgent {
     const learned = [...new Set(knowledge.skills.filter(k => k.status !== "failed").map(k => `"${k.name}" (${k.kind}, ${k.status})`))];
     if (learned.length) lines.push("", "Screens learned so far: " + learned.join(", "));
     if (knowledge.cards.length) lines.push("Learned choices: " + knowledge.cards.slice(-20).map(card => `"${card.label}" (${card.value}/10)`).join(", "));
+    const lessons = this.options.lessons?.list() ?? [];
+    if (lessons.length) lines.push("", "Lessons from other games (they may not hold here):", ...lessons.slice(-12).map(l => `- ${l}`));
+    const pilot = knowledge.pilot;
+    if (pilot) {
+      lines.push("", `Pilot: ${pilot.enabled ? "on" : "off"}, control ${pilot.control}. ` + (pilot.kinds.length
+        ? "Knows: " + pilot.kinds.map(k => `${k.name}=${k.role}${k.eaten ? ` (taken ${k.eaten})` : ""}${k.deaths ? ` (near at ${k.deaths} defeat(s))` : ""}`).join(", ") + "."
+        : "Knows no things yet."));
+      if (pilot.attempts.length) lines.push("Latest attempts (oldest first): " + pilot.attempts.slice(-8)
+        .map(a => `${a.seconds}s, ${a.eaten} taken${a.nearest ? `, ended by ${a.nearest}` : ""}`).join("; "));
+      if (this.attempt) {
+        const r = this.attempt.pilot.report();
+        lines.push(`This attempt so far: ${Math.round(this.attempt.seconds)}s, ${r.eaten} taken, food seen ${r.foodSeen}, threats seen ${r.threatsSeen}, moving ${Math.round(r.moving * 100)}% of the time.`);
+        if (r.eaten >= 2) lines.push("Check the size or score shown: if it has not risen since this attempt started, what was \"taken\" is scenery. " +
+          "Teach those as \"ignore\" and teach the creatures or items that really count.");
+      }
+    }
     if (this.memo) lines.push("", "Your memo from earlier in this run:", this.memo);
     if (this.history.length) lines.push("", "Your recent steps:", ...this.history.slice(-8).map(h =>
       `${h.n}. ${h.did}${h.changed === null ? "" : ` | screen changed ${Math.round(h.changed * 100)}%`}${h.verdict ? ` | ${h.verdict}` : ""}`));
@@ -614,38 +691,45 @@ export class GameAgent {
     return lines.join("\n");
   }
 
-  private async think(look: Look, changed: number | null, view: View, why: string) {
+  /** Start a model call about this screenshot. It does not wait. */
+  private ask(look: Look, changed: number | null, why: string, before: Frame | undefined, beforeLabel = "Previous screenshot:"): Consult {
     if (this.mode === "independent") throw new Error("Independent mode never calls the model");
     const images: BrainRequest["images"] = [];
-    if (this.previous) {
-      const small = viewOf(this.previous, fullArea, 512);
-      images.push({ label: "Previous screenshot:", png: encodeFrame(small), width: small.width, height: small.height });
+    if (before) {
+      const small = viewOf(before, fullArea, 512);
+      images.push({ label: beforeLabel, png: encodeFrame(small), width: small.width, height: small.height });
     }
-    images.push({ label: "Current screenshot:", png: this.frame!, width: look.view.width, height: look.view.height });
+    const png = encodeFrame(look.view);
+    images.push({ label: "Current screenshot:", png, width: look.view.width, height: look.view.height });
     let prompt = `${this.prompt(changed)}\n\nWhy you were called: ${why}.`;
     if (this.study || why === "working out repeated defeats") prompt += ` You have lost ${this.lossStreak} times in a row at this point with what was learned, ` +
       "so repeating it is pointless. Work out why. Besides steering, look for anything the game offers to make the next attempt stronger " +
       "(upgrades, equipment, a shop paid with in-game currency, other choices) and use it, then start again. " +
       "During live play set a reflex that survives by itself, because the local program will reuse it.";
     const request: BrainRequest = { name: "turn", instructions: playInstructions, prompt, images, schema: turnSchema };
-    const epoch = this.epoch, heard = this.newMessages;
-    this.activity = this.reflexRunning() ? "Playing with the local reflex while planning." : "Looking and planning.";
-    this.journal("look", { prompt: request.prompt }, this.frame);
-    let settled = false;
-    const answer = this.options.brain.ask(request, this.stopping.signal)
+    this.journal("look", { prompt: request.prompt }, png);
+    const began = performance.now();
+    const consult: Consult = { settled: false, look, why, heard: this.newMessages, epoch: this.epoch, result: undefined as never };
+    consult.result = this.options.brain.ask(request, this.stopping.signal)
       .then(value => ({ value, error: undefined }), (error: unknown) => ({ value: undefined, error }))
-      .finally(() => { settled = true; });
-    try { await this.whileWaiting(() => settled); }
-    catch (error) { await this.fault(error); }
-    const result = await answer;
-    if (this.stopped) return;
+      .finally(() => { consult.settled = true; if (this.attempt) this.aiBackgroundMs += performance.now() - began; });
+    this.consult = consult;
+    this.lastConsult = Date.now();
+    return consult;
+  }
+
+  /** Keep what the reply teaches. Acting on it is the caller's business, since it may be late. */
+  private async take(consult: Consult): Promise<{ turn: Turn; skill: Skill | null } | null> {
+    const result = await consult.result;
+    if (this.consult === consult) this.consult = undefined;
+    if (this.stopped) return null;
     if (result.error !== undefined) throw result.error;
     this.calls++;
-    this.asked[why] = (this.asked[why] ?? 0) + 1;
+    this.asked[consult.why] = (this.asked[consult.why] ?? 0) + 1;
     this.usd += result.value!.usd;
     const parsed = Turn.safeParse(result.value!.value);
     if (!parsed.success) throw new BrainError("The AI reply did not have the expected form.", true);
-    const turn = parsed.data;
+    const turn = parsed.data, { look, heard } = consult;
     this.journal("turn", { turn, ms: result.value!.ms, usd: result.value!.usd });
     this.scene = turn.scene;
     this.plan = turn.plan;
@@ -654,7 +738,7 @@ export class GameAgent {
     this.warnings = [];
     this.judge(turn);
     // New pictures are kept at the same scale as the ones already known.
-    const skill = this.learn(turn, view.at(this.sizes[0]!));
+    const skill = this.learn(turn, new View(look.view).at(this.sizes[0]!));
     setGoal(this.options.knowledge, this.options.objective, turn.goal_wins);
     for (const rated of turn.choices)
       for (const card of this.options.knowledge.cards) if (card.label.toLowerCase() === rated.label.toLowerCase()) card.value = rated.value;
@@ -662,18 +746,215 @@ export class GameAgent {
       this.mode = turn.mode;
       this.journal("mode", { mode: turn.mode });
     }
+    this.teach(turn.pilot, look);
     for (const note of turn.remember) addNote(this.options.knowledge, note, heard ? "user" : "agent");
+    for (const lesson of turn.general) this.options.lessons?.add(lesson);
     if (turn.say) this.say("bot", turn.say);
-    this.newMessages -= heard;
+    this.newMessages = Math.max(0, this.newMessages - heard);
     this.options.save();
+    return { turn, skill };
+  }
+
+  /** Set up the pilot from the model's description. Appearance is taken from the picture it saw, so lateness does no harm. */
+  private teach(spec: PilotSpec, look: Look) {
+    const { knowledge } = this.options;
+    if (spec.use === "keep" && !(knowledge.pilot && spec.things.length)) return;
+    const profile = knowledge.pilot ??= newProfile();
+    if (spec.use === "off") { profile.enabled = false; this.attempt = undefined; return; }
+    if (spec.use === "on") {
+      profile.enabled = true;
+      profile.control = spec.control;
+      for (const way of ["up", "down", "left", "right"] as const) profile.keys[way] = (spec[way] && gameKey(spec[way])) || profile.keys[way];
+      profile.aim = spec.aim_at_threats;
+      const clamp = (v: number) => Math.max(0.05, Math.min(0.95, v / 1000));
+      profile.player = { x: clamp(spec.player.x), y: clamp(spec.player.y) };
+      profile.small = spec.unknown_small;
+      profile.large = spec.unknown_large;
+      profile.explore = spec.explore;
+      profile.caution = spec.caution;
+      profile.greed = spec.greed;
+      profile.abilities = spec.abilities.map(a => ({ key: /click/i.test(a.key) ? "click" : gameKey(a.key) ?? "", when: a.when })).filter(a => a.key);
+      const unit = (v: number) => Math.max(0, Math.min(1, v / 1000));
+      if (spec.ignore.length) profile.ignore = spec.ignore.map(r => ({ x1: unit(r.x1), y1: unit(r.y1), x2: unit(r.x2), y2: unit(r.y2) }));
+    }
+    if (spec.things.length) {
+      const problem = learnExamples(profile, viewOf(look.view, fullArea, 640), spec.things);
+      if (problem) this.warnings.push(problem);
+    }
+    this.journal("pilot", { enabled: profile.enabled, control: profile.control, kinds: profile.kinds.map(k => `${k.name}:${k.role}`) });
+  }
+
+  private pilotable() { return !!this.options.session.grab && !!this.options.knowledge.pilot?.enabled; }
+
+  /** Looking back at a defeat costs a call, so only while it is still teaching something. */
+  private reviewDue() {
+    const ended = this.justEnded;
+    this.justEnded = undefined;
+    if (!ended || this.mode === "independent") return false;
+    if (this.mode === "learn") return true;
+    const attempts = this.options.knowledge.pilot?.attempts ?? [];
+    return attempts.length <= 4 || attempts.length % 3 === 0 && attempts.slice(-3).every(a => a.eaten === 0 && a.seconds < 20);
+  }
+
+  private closeAttempt(lost: boolean) {
+    const attempt = this.attempt;
+    if (!attempt) return;
+    this.attempt = undefined;
+    // A moment on a menu or a result screen is not an attempt.
+    if (attempt.seconds < 1.5) return;
+    const nearest = lost ? attempt.pilot.blame() : "";
+    attempt.pilot.record(attempt.seconds, nearest);
+    this.pilotReport = attempt.pilot.report();
+    this.review = attempt.pilot.earlier;
+    this.justEnded = attempt;
+    this.journal("attempt", { ...this.pilotReport, alive: Math.round(attempt.seconds * 10) / 10, lost, endedBy: nearest });
+  }
+
+  private consultDue() {
+    if (this.mode === "independent" || this.consult) return false;
+    if (this.newMessages) return true;
+    const profile = this.options.knowledge.pilot!;
+    // Ask less as play goes well; keep asking while lives are still ending quickly.
+    const lately = profile.attempts.slice(-3).map(a => a.seconds).sort((a, b) => a - b);
+    const struggling = profile.attempts.length < 5 || lately.length === 3 && lately[1]! < 30;
+    const every = profile.kinds.length < 2 ? 6_000 : this.mode === "learn" ? 20_000 : struggling ? 30_000 : 120_000;
+    return Date.now() - this.lastConsult > every;
+  }
+
+  /**
+   * Live play. The pilot steers many times a second; the model is asked in the
+   * background and teaches it; learned screens are still recognised. Returns
+   * when the game appears to be over or something else needs attention.
+   */
+  private async drive() {
+    const { session, knowledge } = this.options;
+    const perform = async (action: DesktopAction, geometry: string) => {
+      await this.perform(action, geometry);
+      if (action.kind !== "key-up") this.localActions++;
+    };
+    const attempt = this.attempt ??= { pilot: new Pilot({ session, area: this.area, profile: knowledge.pilot!, perform }), seconds: 0 };
+    const { pilot } = attempt;
+    pilot.reset();
+    this.reflex = undefined;
+    this.journal("drive", { kinds: knowledge.pilot!.kinds.length });
+    const started = performance.now();
+    let previous = started, checked = started, health = started, compared = started, moved = started;
+    let reference: Frame | undefined, why = "stopped", choiceAt = 0;
+    try {
+      while (!this.stopped && this.phase === "playing") {
+        this.input.signal.throwIfAborted();
+        const now = performance.now();
+        attempt.seconds += Math.min(1, (now - previous) / 1000);
+        previous = now;
+        if (this.activeMs + now - started >= (this.options.minutes ?? 10) * 60_000) { why = "time"; break; }
+        if (!knowledge.pilot?.enabled) { why = "switched off"; break; }
+        if (!await pilot.step(this.input.signal)) { why = "the screen dimmed"; break; }
+        const latest = pilot.latest!;
+        if (now - health > 500) {
+          health = now;
+          const state = await session.health();
+          if (!state.armed) throw new Error(state.reason ?? "Input disarmed");
+        }
+        if (now - compared > 2000) {
+          if (!reference || changedFraction(reference, latest.frame) > 0.003) moved = now;
+          reference = latest.frame; compared = now;
+          if (now - moved > 6000) { why = "the picture stopped moving"; break; }
+          const report = pilot.report();
+          this.activity = `Playing in real time: ${report.fps} looks a second, ${report.eaten} taken, ${Math.round(attempt.seconds)}s alive.`;
+          this.frame = encodeFrame(viewOf(latest.frame, fullArea, 480));
+        }
+        if (this.consult?.settled) {
+          const reply = await this.take(this.consult);
+          if (!reply || this.phase !== "playing") break;
+          if (await this.during(reply.turn, pilot)) { why = `the model saw a ${reply.turn.screen.kind} screen`; break; }
+        } else if (this.consultDue()) {
+          this.ask({ view: latest.frame, geometry: latest.geometry }, null, this.newMessages ? "a message from the user" : "live play is running; teach the pilot", pilot.earlier);
+        }
+        // Looking for learned screens costs as much as several steering cycles, so it is done sparingly.
+        if (now - checked > 1500) {
+          checked = now;
+          const hit = recognize({ ...knowledge, skills: knowledge.skills.filter(k => k.kind !== "play") }, new View(latest.frame), this.sizes.slice(0, 1));
+          if (hit && hit.skill.kind === "choice") {
+            // Upgrades offered in the middle of play.
+            if (Date.now() - choiceAt > 2500) {
+              const picks = choose(knowledge, hit);
+              const pick = [...picks].sort((a, b) => b.value - a.value || Number(b.known) - Number(a.known))[0];
+              if (pick) {
+                choiceAt = Date.now();
+                const action: ModelAction = { kind: "click", x: pick.x, y: pick.y, x2: 0, y2: 0, key: "", ms: 80, amount: 0, label: pick.label ?? "an upgrade" };
+                for (const input of compileAction(action, this.area)!) await perform(input, latest.geometry);
+                hit.skill.uses++;
+                this.used[hit.skill.name] = (this.used[hit.skill.name] ?? 0) + 1;
+                this.journal("local", { skill: hit.skill.name, kind: "choice", label: action.label, live: true });
+              }
+            }
+          } else if (hit && hit.skill.kind !== "play") { why = `recognised ${hit.skill.name}`; break; }
+        }
+        // No faster than the screen changes, and let replies and messages in.
+        const spare = 30 - (performance.now() - now);
+        // A short timer can sleep for 15 ms on Windows, so only real spare time is slept.
+        if (spare > 8) await delay(spare, undefined, { signal: this.input.signal });
+        else await new Promise(resolve => setImmediate(resolve));
+      }
+    } finally {
+      await pilot.release();
+      this.pilotReport = pilot.report();
+      this.journal("drive-end", { ...this.pilotReport, why, alive: Math.round(attempt.seconds * 10) / 10 });
+    }
+    this.handedBack = why === "the screen dimmed" || why === "the picture stopped moving" || why.startsWith("the model saw");
+    if (why.startsWith("the model saw")) this.need = "a screen came up during play that needs a decision";
+    // Whatever is on screen now is looked at afresh.
+    this.previous = undefined;
+    this.unknownSince = undefined;
+    // Only after real play can the next result screen be a new result.
+    if (attempt.seconds > 3) this.outcomeSeen = undefined;
+  }
+
+  /** A reply that arrives during live play. Movement in it is already out of date. True to hand the screen back. */
+  private async during(turn: Turn, pilot: Pilot) {
+    if (turn.status === "ask" || turn.status === "pause") {
+      await pilot.release();
+      const text = turn.say || (turn.status === "ask" ? "I need your help to continue." : "Paused as you asked.");
+      if (!turn.say) this.say("bot", text);
+      await this.pause(text);
+      return true;
+    }
+    const movement = new Set([...Object.values(this.options.knowledge.pilot!.keys), "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+    const dropped = turn.actions.filter(a => a.kind === "move" || a.kind === "drag" || a.kind === "look" || a.kind === "scroll"
+      || a.kind === "key" && a.key.split("+").some(k => movement.has(gameKey(k.trim()) ?? "")));
+    if (dropped.length) { this.stale += dropped.length; this.journal("stale", { actions: dropped.map(describeAction) }); }
+    return turn.screen.kind === "win" || turn.screen.kind === "loss" || turn.screen.kind === "menu" || turn.status === "done";
+  }
+
+  private async think(look: Look, changed: number | null, why: string) {
+    // One question at a time: an answer still coming from live play is taken first, not thrown away.
+    const earlier = this.consult;
+    if (earlier) {
+      await this.whileWaiting(() => earlier.settled);
+      if (this.stopped || this.phase !== "playing") return;
+      await this.take(earlier);
+    }
+    this.activity = this.reflexRunning() ? "Playing with the local reflex while planning." : "Looking and planning.";
+    const review = why === "reviewing how the attempt ended" ? this.review : undefined;
+    const consult = this.ask(look, changed, why, review ?? this.previous,
+      review ? "About a second before the defeat:" : "Previous screenshot:");
+    const began = performance.now();
+    try { await this.whileWaiting(() => consult.settled); }
+    catch (error) { await this.fault(error); }
+    this.aiBlockedMs += performance.now() - began;
+    const reply = await this.take(consult);
+    if (!reply) return;
+    const { turn, skill } = reply;
     // A pause or a new message arrived while the model was thinking: do not act on the old view.
-    if (epoch !== this.epoch || this.phase !== "playing") return;
+    if (consult.epoch !== this.epoch || this.phase !== "playing") return;
     this.previous = look.view;
     this.pressed = undefined;
     if (turn.screen.kind === "win" || turn.screen.kind === "loss") {
       this.outcome(turn.screen.kind);
+      this.justEnded = undefined;
       if (this.phase !== "playing") return;
     } else if (turn.screen.kind !== "other") this.outcomeSeen = undefined;
+    if (turn.screen.kind === "menu") this.closeAttempt(false);
     // Back in live play with something set up: the study has done what it can.
     if (turn.screen.kind === "play") this.study = 0;
 
@@ -696,6 +977,12 @@ export class GameAgent {
       return;
     }
     this.doneOnce = false;
+    // The model's view of live play is seconds old; the pilot has its own.
+    if (this.pilotable() && turn.screen.kind === "play") {
+      this.stale += turn.actions.length;
+      await this.drive();
+      return;
+    }
     this.setReflex(turn, look);
     if (skill?.kind === "play") {
       this.playing = { skill, policy: addPolicy(skill, this.reflex?.plan ?? null) };
@@ -703,8 +990,15 @@ export class GameAgent {
     }
     this.activity = turn.plan || "Playing.";
     if (turn.actions.length) {
+      this.handedBack = false;
       const did = await this.act(turn.actions, look, look.view);
       this.history.push({ n: ++this.steps, did, changed: null, verdict: "" });
+      // The press that starts a live game is followed by the game itself: take over at once.
+      if (this.pilotable() && turn.pilot.use === "on") {
+        await delay(600, undefined, { signal: this.input.signal });
+        await this.drive();
+        return;
+      }
     }
     // With a skill for this screen, the next look can be the bot's own.
     const wait = Math.max(turn.wait_ms, turn.actions.length ? 500 : this.reflexRunning() ? 1500 : 1000);

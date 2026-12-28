@@ -26,7 +26,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
-import { emptyKnowledge, GameAgent } from "../packages/agent-player/dist/index.js";
+import { decodeFrame, emptyKnowledge, GameAgent, viewOf } from "../packages/agent-player/dist/index.js";
+import { lessonBook } from "../apps/bot-gui/dist/lesson-book.js";
 import { RunJournal } from "../apps/bot-gui/dist/agent-journal.js";
 import { VisionBrain } from "../apps/bot-gui/dist/agent-model.js";
 import { ledgerFile, readLedger, usd } from "../apps/bot-gui/dist/coach-budget.js";
@@ -39,7 +40,10 @@ const { values } = parseArgs({ options: {
   // The size of the page area on screen, and the browser's zoom within it.
   viewport: { type: "string", default: "1536x720" }, zoom: { type: "string", default: "1" },
   // A folder for the game's own saved progress. Without it every run starts a new game.
-  profile: { type: "string" }
+  profile: { type: "string" },
+  // A pattern with one group, read from the page's text for the developer's measurements
+  // (a score or a size). The agent never sees it. May be given more than once.
+  watch: { type: "string", multiple: true }
 } });
 const zoom = Number(values.zoom);
 // Zooming in leaves the page fewer pixels to lay itself out in, each drawn larger.
@@ -75,6 +79,23 @@ const window = async () => ({ handle: "1", pid: 1, processStartedAt: "0", proces
 const point = p => [p.x * (width - 1), p.y * (height - 1)];
 let armed = false;
 const held = { keys: new Set(), buttons: new Set() };
+const stream = { width: 0, latest: undefined, count: 0, taken: 0,
+  async next(wide) {
+    if (this.width !== wide) {
+      if (!this.width) cdp.on("Page.screencastFrame", event => {
+        this.latest = Buffer.from(event.data, "base64"); this.count++;
+        cdp.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {});
+      });
+      else await cdp.send("Page.stopScreencast");
+      this.width = wide; this.latest = undefined;
+      await cdp.send("Page.startScreencast", { format: "png", maxWidth: wide, maxHeight: wide });
+    }
+    // A still page sends nothing new; after a moment the last picture is current.
+    for (let waited = 0; (this.count === this.taken && waited < 60) || (!this.latest && waited < 2000); waited += 4) await delay(4);
+    if (!this.latest) throw Error("No picture from the page");
+    this.taken = this.count;
+    return this.latest;
+  } };
 /** The same interface the Windows helper implements, backed by one page. */
 const session = {
   async listWindows() { return [await window()]; },
@@ -91,6 +112,15 @@ const session = {
     const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 320 / Math.max(width, height) / zoom } });
     const png = Buffer.from(data, "base64");
     return { window: await window(), geometry: "page", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
+  },
+  /**
+   * The fast reduced picture the pilot plays from. A screenshot takes 65 ms here,
+   * so frames come from the browser's own stream (about 50 a second).
+   */
+  async grab(area, outputWidth) {
+    const whole = decodeFrame(await stream.next(Math.ceil(outputWidth / area.width)));
+    const frame = area.width === 1 && area.height === 1 && whole.width <= outputWidth ? whole : viewOf(whole, area, outputWidth);
+    return { width: frame.width, height: frame.height, data: frame.data, geometry: "page" };
   },
   async execute(action, _geometry, signal) {
     signal.throwIfAborted();
@@ -109,6 +139,8 @@ const session = {
         try { await wait(action.durationMs); } finally { for (const key of action.keys) await page.keyboard.up(key); }
         return;
       case "scroll": return page.mouse.wheel(0, -action.ticks * 100);
+      case "key-down": return page.keyboard.down(action.key);
+      case "key-up": return page.keyboard.up(action.key);
       case "wait": return wait(action.durationMs);
       default: throw Error("Not supported in the headless page: " + action.kind);
     }
@@ -161,13 +193,28 @@ const journal = new RunJournal(out);
 const recordedBefore = recorded();
 const agent = new GameAgent({
   session, window: await window(), objective: values.objective, knowledge, brain, journal, minutes: Number(values.minutes),
-  mode: values.mode, ...(values.wins ? { wins: Number(values.wins) } : {}),
+  mode: values.mode, lessons: lessonBook(path.join(out, "lessons.json")), ...(values.wins ? { wins: Number(values.wins) } : {}),
   save: () => writeFileSync(knowledgeFile, JSON.stringify(knowledge, null, 1))
 });
 console.log("Evidence", path.join(out, "artifacts", "agent", journal.run, "report.html"));
 
-let printed = 0;
+const watched = [], seen = {};
+const measuring = values.watch && setInterval(async () => {
+  const text = await page.evaluate(() => document.body.innerText).catch(() => "");
+  for (const pattern of values.watch) {
+    const found = new RegExp(pattern).exec(text)?.[1];
+    if (found !== undefined && found !== seen[pattern]) {
+      seen[pattern] = found;
+      watched.push({ at: Math.round((performance.now() - runStarted) / 100) / 10, pattern, value: found });
+    }
+  }
+}, 500);
+const runStarted = performance.now();
+let printed = 0, pausedSince = 0;
 const watch = setInterval(() => {
+  // Nobody is here to press Resume: a run left paused for half a minute ends.
+  if (agent.phase !== "paused") pausedSince = 0;
+  else if (!(pausedSince ||= Date.now()) || Date.now() - pausedSince > 30_000) { console.log("PAUSED", agent.reason); void agent.stop(); }
   const say = path.join(out, "say.txt");
   if (existsSync(say)) {
     const text = readFileSync(say, "utf8").trim();
@@ -181,6 +228,8 @@ const watch = setInterval(() => {
 
 const result = await agent.run();
 clearInterval(watch);
+if (measuring) { clearInterval(measuring); writeFileSync(path.join(out, "artifacts", "agent", journal.run, "watched.json"), JSON.stringify(watched)); }
+for (const pattern of values.watch ?? []) console.log("WATCHED", pattern, watched.filter(w => w.pattern === pattern).map(w => `${w.value}@${w.at}`).join(" "));
 const final = await page.screenshot();
 writeFileSync(path.join(out, "final.png"), final);
 writeFileSync(path.join(out, "artifacts", "agent", journal.run, "final.png"), final);
