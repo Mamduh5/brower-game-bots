@@ -1,0 +1,149 @@
+import { z } from "zod";
+import { DesktopKeySchema, type DesktopAction } from "@game-bots/environment-sdk";
+import type { Area } from "./frames.js";
+
+/**
+ * What a vision model returns for one look at the game. The shape is flat so the
+ * same JSON schema works with the strict output modes of both providers.
+ * Positions are integers from 0 to 1000 across the screenshot it was shown.
+ */
+const text = (max: number) => z.string().catch("").transform(v => v.trim().slice(0, max));
+const coordinate = z.number().finite().catch(500).transform(v => Math.max(0, Math.min(1000, v)));
+const whole = (min: number, max: number) => z.number().finite().catch(0).transform(v => Math.round(Math.max(min, Math.min(max, v))));
+
+const actionKinds = ["click", "double_click", "move", "drag", "key", "scroll", "look", "wait"] as const;
+const ModelAction = z.object({
+  kind: z.enum(actionKinds), x: coordinate, y: coordinate, x2: coordinate, y2: coordinate,
+  key: text(20), ms: whole(0, 3000), amount: whole(-1000, 1000), label: text(80)
+});
+export type ModelAction = z.infer<typeof ModelAction>;
+
+const Point = z.object({ x: coordinate, y: coordinate });
+const Reflex = z.object({
+  mode: z.enum(["keep", "off", "steer", "tap", "saved"]).catch("keep"),
+  description: text(200),
+  region: z.object({ x1: coordinate, y1: coordinate, x2: coordinate, y2: coordinate }),
+  player: Point,
+  targets: z.array(z.object({ x: coordinate, y: coordinate, role: z.enum(["seek", "avoid"]), name: text(40) })).max(6).catch([]),
+  control: z.enum(["pointer", "keys", "key", "click"]).catch("pointer"),
+  left_key: text(20), right_key: text(20), key: text(20),
+  seconds: whole(0, 60)
+});
+export type ReflexSpec = z.infer<typeof Reflex>;
+
+export const Turn = z.object({
+  scene: text(600),
+  assessment: z.enum(["worked", "partly", "no_effect", "failed", "none"]).catch("none"),
+  assessment_note: text(300),
+  plan: text(600),
+  actions: z.array(ModelAction).max(8).catch([]),
+  reflex: Reflex,
+  wait_ms: whole(0, 15_000),
+  status: z.enum(["continue", "done", "ask", "pause"]),
+  say: text(1200),
+  remember: z.array(text(300)).max(5).catch([]),
+  reusable_step: text(60)
+});
+export type Turn = z.infer<typeof Turn>;
+
+const string = { type: "string" };
+const number = { type: "number" };
+const object = (properties: Record<string, unknown>) =>
+  ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+const choice = (values: readonly string[]) => ({ type: "string", enum: [...values] });
+const point = object({ x: number, y: number });
+
+/** JSON schema sent to the provider. Keep it in step with `Turn`. */
+export const turnSchema = object({
+  scene: string,
+  assessment: choice(["worked", "partly", "no_effect", "failed", "none"]),
+  assessment_note: string,
+  plan: string,
+  actions: {
+    type: "array", maxItems: 8,
+    items: object({ kind: choice(actionKinds), x: number, y: number, x2: number, y2: number, key: string, ms: number, amount: number, label: string })
+  },
+  reflex: object({
+    mode: choice(["keep", "off", "steer", "tap", "saved"]),
+    description: string,
+    region: object({ x1: number, y1: number, x2: number, y2: number }),
+    player: point,
+    targets: { type: "array", maxItems: 6, items: object({ x: number, y: number, role: choice(["seek", "avoid"]), name: string }) },
+    control: choice(["pointer", "keys", "key", "click"]),
+    left_key: string, right_key: string, key: string,
+    seconds: number
+  }),
+  wait_ms: number,
+  status: choice(["continue", "done", "ask", "pause"]),
+  say: string,
+  remember: { type: "array", maxItems: 5, items: string },
+  reusable_step: string
+});
+
+/** A chat reply when no run is active. */
+export const Reply = z.object({ say: text(1500), remember: z.array(text(300)).max(5).catch([]) });
+export type Reply = z.infer<typeof Reply>;
+export const replySchema = object({ say: string, remember: { type: "array", maxItems: 5, items: string } });
+
+const keyAliases: Record<string, string> = {
+  space: "Space", spacebar: "Space", " ": "Space", enter: "Enter", return: "Enter", tab: "Tab",
+  escape: "Escape", esc: "Escape", backspace: "Backspace", delete: "Delete", shift: "Shift",
+  up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight",
+  arrowup: "ArrowUp", arrowdown: "ArrowDown", arrowleft: "ArrowLeft", arrowright: "ArrowRight",
+  home: "Home", end: "End", pageup: "PageUp", pagedown: "PageDown"
+};
+
+/**
+ * Game keys only. Control, Alt and function keys are refused so the agent cannot
+ * close tabs, reload, switch windows or open browser tools.
+ */
+export function gameKey(name: string): string | null {
+  const value = name.length === 1 && name !== " " ? name.toLowerCase() : name.replace(/[\s_-]/g, "").toLowerCase() || name;
+  const key = /^[a-z]$/.test(value) ? "Key" + value.toUpperCase()
+    : /^[0-9]$/.test(value) ? "Digit" + value
+    : /^key[a-z]$/.test(value) ? "Key" + value.slice(3).toUpperCase()
+    : /^digit[0-9]$/.test(value) ? "Digit" + value.slice(5)
+    : keyAliases[value];
+  return key && DesktopKeySchema.safeParse(key).success ? key : null;
+}
+
+/** Convert a model position (0-1000 of the game view) to window client fractions. */
+export function toWindow(area: Area, x: number, y: number) {
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  return { x: clamp(area.x + area.width * x / 1000), y: clamp(area.y + area.height * y / 1000) };
+}
+
+/** Bounded native input for one model action. Every pointer position stays inside the game view. */
+export function compileAction(action: ModelAction, area: Area): DesktopAction[] | null {
+  const from = toWindow(area, action.x, action.y);
+  switch (action.kind) {
+    case "click": return [{ kind: "click", point: from, button: "left", durationMs: Math.min(1500, Math.max(60, action.ms)) }];
+    case "double_click": return [
+      { kind: "click", point: from, button: "left", durationMs: 50 }, { kind: "wait", durationMs: 80 },
+      { kind: "click", point: from, button: "left", durationMs: 50 }];
+    case "move": return [{ kind: "move", point: from }];
+    case "drag": return [{ kind: "drag", from, to: toWindow(area, action.x2, action.y2), button: "left", durationMs: Math.min(2000, Math.max(200, action.ms)) }];
+    case "key": {
+      const keys = action.key.split("+").map(k => gameKey(k.trim() || k));
+      if (!keys.length || keys.length > 3 || keys.some(k => !k)) return null;
+      return [{ kind: "hold", keys: keys as string[], buttons: [], durationMs: Math.min(2500, Math.max(60, action.ms)) }];
+    }
+    case "scroll": {
+      const ticks = Math.max(-10, Math.min(10, action.amount));
+      return ticks ? [{ kind: "move", point: from }, { kind: "scroll", ticks, axis: "vertical" }] : null;
+    }
+    // Relative mouse movement for camera-style games: amount is horizontal, x2-500 vertical.
+    case "look": return [{ kind: "move", point: toWindow(area, 500, 500) },
+      { kind: "relative-move", dx: action.amount, dy: Math.round(action.y2 - 500) }];
+    case "wait": return [{ kind: "wait", durationMs: Math.max(100, action.ms) }];
+  }
+}
+
+export function describeAction(a: ModelAction): string {
+  const at = `(${Math.round(a.x)},${Math.round(a.y)})`;
+  const body = a.kind === "key" ? `key ${a.key} ${a.ms}ms` : a.kind === "wait" ? `wait ${a.ms}ms`
+    : a.kind === "drag" ? `drag ${at} to (${Math.round(a.x2)},${Math.round(a.y2)})`
+    : a.kind === "scroll" ? `scroll ${a.amount} at ${at}` : a.kind === "look" ? `look ${a.amount},${Math.round(a.y2 - 500)}`
+    : `${a.kind} ${at}`;
+  return a.label ? `${body} [${a.label}]` : body;
+}

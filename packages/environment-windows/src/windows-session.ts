@@ -104,6 +104,11 @@ export class WindowsDesktopSession implements DesktopSession, DesktopRecorder {
     return { ...capture, png, sha256: createHash("sha256").update(png).digest("hex") };
   }
   async health(): Promise<DesktopHealth> { return HealthSchema.parse(await this.request({ op: "health" })); }
+  async contentArea() {
+    const fraction = z.number().min(0).max(1);
+    return z.object({ x: fraction, y: fraction, width: fraction, height: fraction }).nullable()
+      .parse(await this.request({ op: "content" }));
+  }
   async pause(): Promise<void> { this.currentAction?.abort(new Error("Paused")); await this.request({ op: "pause" }); }
   async resume(): Promise<void> { await this.request({ op: "resume" }); }
   async releaseAll(): Promise<void> {

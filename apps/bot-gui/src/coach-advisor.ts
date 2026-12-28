@@ -1,12 +1,11 @@
-import { mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { parseEnv } from "node:util";
 import { z } from "zod";
+import {
+  coachEnv, emptyLedger as empty, ledgerFile, readLedger, updateLedger as update, usd, type Ledger
+} from "./coach-budget.js";
 import {
   maxOutputTokens, ProviderConfigurationError, rates, review, validateMetrics, type Provider, type Suggestion
 } from "./coach-advisor-provider.js";
 
-const usd = 1_000_000; // Account in integer microdollars, rounding charges up.
 const amount = z.string().regex(/^\d{1,4}(?:\.\d{1,6})?$/).transform(n => Math.round(Number(n) * usd));
 const limits = z.object({
   monthly: amount, session: amount,
@@ -35,49 +34,13 @@ function config(provider: Provider, env: NodeJS.Dict<string>) {
 }
 
 function settings(root: string) {
-  let env: NodeJS.Dict<string> = {};
-  // Parse only this file. Do not inherit unrelated provider keys or export keys to children.
-  try { env = parseEnv(readFileSync(path.join(root, ".env.coach"), "utf8")); }
-  catch { /* Missing or unreadable settings disable both providers. */ }
+  const env = coachEnv(root);
   return { openai: config("openai", env), google: config("google", env) };
 }
 
 type Config = ReturnType<typeof config>;
 function cost({ rate }: Config, input = 16_384, output = maxOutputTokens): number {
   return Math.ceil(input * rate.input + output * rate.output);
-}
-
-const counter = z.number().int().safe().nonnegative();
-const ledger = z.object({
-  version: z.literal(1), micros: counter, calls: counter, unconfirmed: counter,
-  inputTokens: counter, outputTokens: counter, lastLatencyMs: counter
-}).strict().refine(v => v.unconfirmed <= v.calls && v.micros >= v.calls);
-type Ledger = z.infer<typeof ledger>;
-const empty: Ledger = {
-  version: 1, micros: 0, calls: 0, unconfirmed: 0, inputTokens: 0, outputTokens: 0, lastLatencyMs: 0
-};
-
-function readLedger(file: string): Ledger {
-  try { return ledger.parse(JSON.parse(readFileSync(file, "utf8"))); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { ...empty };
-    throw new Error("Unreadable AI usage record. Repair it before requesting paid reviews.");
-  }
-}
-
-// Serialize read/check/write across GUI processes. Release the lock before awaiting the network.
-function update(file: string, change: (current: Ledger) => void) {
-  const lock = file + ".lock";
-  try {
-    mkdirSync(path.dirname(file), { recursive: true });
-    mkdirSync(lock);
-  } catch { throw new Error("AI usage file is locked or unavailable. Check data/coach-usage."); }
-  try {
-    const value = readLedger(file);
-    change(value);
-    writeFileSync(file + ".tmp", JSON.stringify(ledger.parse(value)), { flush: true });
-    renameSync(file + ".tmp", file);
-  } finally { rmdirSync(lock); }
 }
 
 function newSession() {
@@ -110,16 +73,12 @@ export class CoachAdvisor {
   pause() { this.paused = true; this.pending?.abort(); }
   resume() { this.paused = false; }
 
-  private file(provider: Provider, month: string) {
-    return path.join(this.repoRoot, "data", "coach-usage", `${month}-${provider}.json`);
-  }
-
   status() {
     const month = new Date().toISOString().slice(0, 7);
     const describe = (provider: Provider) => {
       const c = this.#config[provider], s = this.session[provider];
       let usage = empty, error = "";
-      try { usage = readLedger(this.file(provider, month)); error = unavailable(c, s, usage); }
+      try { usage = readLedger(ledgerFile(this.repoRoot, provider, month)); error = unavailable(c, s, usage); }
       catch { error = "AI usage unavailable. Repair data/coach-usage before requesting a review."; }
       return {
         ready: !error, message: error || "Configured. Access is checked on request.", model: c.rate.model,
@@ -139,7 +98,7 @@ export class CoachAdvisor {
     const conf = this.#config[provider], session = this.session[provider];
     if (conf.error) throw new Error(conf.error);
     const data = validateMetrics(evidence);
-    const file = this.file(provider, new Date().toISOString().slice(0, 7));
+    const file = ledgerFile(this.repoRoot, provider);
     const reserve = cost(conf);
     update(file, usage => {
       const error = unavailable(conf, session, usage);

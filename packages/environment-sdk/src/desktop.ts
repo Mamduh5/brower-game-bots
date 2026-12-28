@@ -52,6 +52,8 @@ export interface DesktopSession {
   /** Native monotonic replay. Returns the dispatched prefix even after interruption. */
   executeTimeline?(events: readonly TimelineEvent[], geometry: string, signal: AbortSignal, progress?: (value: TimelineTelemetry) => void): Promise<TimelineTelemetry>;
   health(): Promise<DesktopHealth>;
+  /** The page inside a browser window, as fractions of the client area. Null when unknown. */
+  contentArea?(): Promise<{ x: number; y: number; width: number; height: number } | null>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   releaseAll(): Promise<void>;

@@ -19,6 +19,8 @@ partial class DesktopBridge {
     [StructLayout(LayoutKind.Sequential)] struct Input { public uint type; public Union u; }
     delegate bool EnumProc(IntPtr hwnd, IntPtr param);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr param);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr param);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int count);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
@@ -128,6 +130,7 @@ partial class DesktopBridge {
         if (op == "pause") { Disarm("Paused"); return true; }
         if (op == "close") { Disarm("Stopped"); Closing = true; return true; }
         CheckIdentity();
+        if (op == "content") return ContentArea();
         if (op == "focus") { if (Emergency) throw new Exception("F8 emergency stop is latched; start a new run"); SetForegroundWindow(Target); return true; }
         if (op == "resume") {
             if (Emergency) throw new Exception("F8 emergency stop is latched; start a new run");
@@ -197,6 +200,26 @@ partial class DesktopBridge {
                 { "bounds", new Dictionary<string, object> { { "x", p.X }, { "y", p.Y }, { "width", r.Right }, { "height", r.Bottom } } }
             };
         }
+    }
+    // Chromium browsers draw the page in a child window below their tabs and address bar.
+    static object ContentArea() {
+        Rect client; Point origin = new Point();
+        if (!GetClientRect(Target, out client) || !ClientToScreen(Target, ref origin) || client.Right <= 0 || client.Bottom <= 0) return null;
+        long best = 0; Dictionary<string, object> area = null;
+        EnumChildWindows(Target, delegate(IntPtr child, IntPtr p) {
+            var name = new StringBuilder(64); GetClassName(child, name, name.Capacity);
+            Rect r; Point at = new Point();
+            if (name.ToString() != "Chrome_RenderWidgetHostHWND" || !IsWindowVisible(child) || !GetClientRect(child, out r) || !ClientToScreen(child, ref at)) return true;
+            double left = Math.Max(0, at.X - origin.X), top = Math.Max(0, at.Y - origin.Y);
+            double width = Math.Min(r.Right, client.Right - left), height = Math.Min(r.Bottom, client.Bottom - top);
+            long size = (long)width * (long)height;
+            if (width >= client.Right * 0.3 && height >= client.Bottom * 0.3 && size > best) {
+                best = size;
+                area = new Dictionary<string, object> { { "x", left / client.Right }, { "y", top / client.Bottom }, { "width", width / client.Right }, { "height", height / client.Bottom } };
+            }
+            return true;
+        }, IntPtr.Zero);
+        return area;
     }
     static string GeometryOf() {
         Rect r; Point p = new Point();

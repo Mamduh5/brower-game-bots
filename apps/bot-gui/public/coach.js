@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const label = text => text.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll(/[-_]/g, " ").replace(/^./, c => c.toUpperCase());
 const usd = amount => "$" + amount.toFixed(6);
 const running = () => ["starting", "playing", "paused"].includes(state?.phase);
+const money = amount => "$" + Number(amount).toFixed(amount < 1 ? 3 : 2);
 const desktop = () => state?.game.kind === "window";
 const picker = byId("game-picker");
 let state;
@@ -69,6 +70,13 @@ function knowledgeRow(fact) {
   return item;
 }
 
+function renderBrain(brain) {
+  const text = brain.problem || brain.name + " · " + brain.model + " · up to " + money(brain.sessionUsd) + " per run · " +
+    money(brain.monthSpentUsd) + " of " + money(brain.monthUsd) + " used this month (estimate)";
+  byId("brain").textContent = text;
+  byId("brain").classList.toggle("alert", !!brain.problem);
+}
+
 function renderAdvisor(ai, hasResults) {
   byId("usage").textContent = ai.paused ? "Paused" : ai.busy ? "Review in progress" : ai.month + " · " +
     usd(Object.values(ai.providers).reduce((sum, p) => sum + p.monthUsd, 0)) + " estimated";
@@ -119,14 +127,15 @@ function controls() {
   byId("window").disabled = switchBlocked || listing || !windows.length;
   byId("profile").disabled = switchBlocked || listing;
   byId("cancel-picker").disabled = pending.has("select");
-  byId("start").disabled = switchBlocked || missingPermission;
+  byId("start").disabled = switchBlocked || missingPermission || (desktop() && !!state.brain.problem);
   byId("start").textContent = !draft && ["stopped", "assistance", "complete"].includes(state?.phase) ? "Retry" : "Start bot";
   byId("start").hidden = active;
   byId("objective").disabled = active || busy;
   byId("desktop-setup").hidden = !desktop() || (active && !paused);
   byId("goals").hidden = !desktop() || active;
   byId("permitted").disabled = busy;
-  byId("limits").hidden = active;
+  byId("limits").hidden = active || desktop();
+  byId("window-limits").hidden = active || !desktop();
   byId("stop-hint").hidden = !active;
   byId("stop").hidden = !active && !pending.has("start");
   byId("pause").hidden = !active;
@@ -165,14 +174,17 @@ function changeGame(game) {
   draft = false;
   byId("instruction").value = "";
   byId("permitted").checked = false;
+  byId("conversation").replaceChildren();
   notice("error", "");
   byId("dino-examples").hidden = isWindow;
-  byId("window-examples").hidden = !isWindow;
-  byId("instruction").placeholder = isWindow ? "Try the arrow keys instead" : "Try jumping later";
-  byId("objective").placeholder = isWindow ? "Learn the controls" : "Reach 300 points";
+  byId("instruction").placeholder = isWindow ? "Tell the bot anything, or ask it a question" : "Try jumping later";
+  byId("objective").placeholder = isWindow ? "What should the bot try to do?" : "Reach 300 points";
+  byId("coach-hint").textContent = isWindow
+    ? "Explain, correct or ask in your own words. What it learns is saved for this game."
+    : "Give feedback during or between attempts. Gameplay and learning run locally.";
   byId("stop").title = isWindow ? "F8 stops the bot while playing" : "F8 while this page has focus";
   byId("stop-hint").textContent = isWindow
-    ? "Switching away pauses input. Send feedback here, then resume. Press F8 to stop before changing games."
+    ? "Switching away pauses input. Send a message here to carry on with it, or press Resume. Press F8 to stop."
     : "Pause ends this attempt. Resume uses the next one if available. F8 stops play while this page has focus.";
   for (const el of document.querySelectorAll(".dino-only")) el.hidden = isWindow;
   byId("scoreboard").classList.toggle("desktop", isWindow);
@@ -195,19 +207,26 @@ function render(next) {
   byId("game-source").textContent = byId("game-source").title = desktop()
     ? windowName(next.game.window) : "Normal speed · Isolated browser";
   if (running() && picker.open) picker.close();
-  if (!draft || running()) byId("objective").value = next.objective || (desktop() ? "Learn the controls" : "Play this game and reach 300 points.");
+  if (!draft || running()) byId("objective").value = next.objective || (desktop() ? "" : "Play this game and reach 300 points.");
+  byId("conversation").hidden = !next.conversation?.length;
+  update("conversation", next.conversation ?? [], () => (next.conversation ?? []).map(line =>
+    node("li", (line.from === "you" ? "You: " : "Bot: ") + line.text)));
+  notice("reflex", next.reflex ? "Local reflex playing without AI calls: " + next.reflex : "");
+  byId("evidence").hidden = !next.report;
+  if (next.report) byId("evidence-link").href = "/api/coach/evidence/" + next.report + "/report.html";
+  if (next.brain) renderBrain(next.brain);
   const scores = [next.score, ...next.results.map(r => r.score)].filter(Number.isFinite);
   byId("phase").dataset.phase = next.phase;
   notice("phase", next.phase === "assistance" ? "Needs help" : label(next.phase));
   byId("score").textContent = next.score ?? "—";
   byId("target").textContent = next.target;
-  byId("attempt").textContent = next.attempt ? next.attempt + " / " + next.limit : "—";
+  byId("attempt").textContent = !next.attempt ? "—" : desktop() ? String(next.attempt) : next.attempt + " / " + next.limit;
   byId("best").textContent = scores.length ? Math.max(...scores) : "—";
-  byId("progress").textContent = next.progress || "Ready to explore";
+  byId("progress").textContent = next.progress || "Nothing yet";
   notice("activity", next.activity || "Ready to play.");
-  notice("strategy", next.strategy || "Start a run to investigate the game.");
+  notice("strategy", next.strategy || (desktop() ? "The bot's current plan appears here." : "Start a run to investigate the game."));
   notice("message", next.message);
-  byId("assist").hidden = next.phase !== "assistance";
+  byId("assist").hidden = next.phase !== "assistance" || desktop();
   update("results", next.results, () => next.results.length ? next.results.map(resultRow) :
     [node("li", "Outcomes appear here after each attempt.")]);
   update("knowledge", next.knowledge, () => next.knowledge.length ? next.knowledge.map(knowledgeRow) :
@@ -397,7 +416,9 @@ byId("limits").addEventListener("invalid", () => { byId("limits").open = true; }
 byId("objective").addEventListener("input", () => { draft = true; controls(); });
 byId("setup").addEventListener("submit", event => {
   event.preventDefault();
-  if (!byId("start").disabled) void control("start", { text: byId("objective").value.trim(), ...limits() });
+  if (byId("start").disabled) return;
+  const bounds = desktop() ? { minutes: byId("minutes").valueAsNumber } : limits();
+  void control("start", { text: byId("objective").value.trim(), ...bounds });
 });
 byId("coach").addEventListener("submit", event => {
   event.preventDefault();
@@ -409,7 +430,8 @@ byId("coach").addEventListener("submit", event => {
     invalid.reportValidity();
     return;
   }
-  void control("instruct", { text: byId("instruction").value.trim(), ...(invalid || desktop() ? {} : limits()) });
+  const permitted = desktop() && byId("permitted").checked ? { permitted: true } : {};
+  void control("instruct", { text: byId("instruction").value.trim(), ...(invalid || desktop() ? {} : limits()), ...permitted });
 });
 for (const button of document.querySelectorAll(".examples button")) {
   button.addEventListener("click", () => {

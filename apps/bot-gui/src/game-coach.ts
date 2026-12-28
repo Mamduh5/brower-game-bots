@@ -3,8 +3,7 @@ import { DesktopWindowSchema, type DesktopSession, type DesktopWindow } from "@g
 import { WindowsDesktopSession } from "@game-bots/environment-windows";
 import { CoachManager } from "./coach-manager.js";
 import { CoachAdvisor } from "./coach-advisor.js";
-import { WindowCoach, sameWindow } from "./window-coach.js";
-import { WindowMemory } from "./window-memory.js";
+import { AgentCoach, sameProcess, type BrainFactory } from "./agent-coach.js";
 
 const Select = z.object({
   action: z.literal("select"), window: DesktopWindowSchema.nullable(),
@@ -17,16 +16,17 @@ const dino = { kind: "dino", key: "dino", name: "Chrome Dino", window: null } as
 export class GameCoach {
   private readonly browser: CoachManager;
   private readonly advisor: CoachAdvisor;
-  private desktop: WindowCoach | undefined;
+  private desktop: AgentCoach | undefined;
   private selecting = false;
   constructor(private readonly root: string,
     private readonly create: () => DesktopSession = () => new WindowsDesktopSession(),
-    private readonly busy: () => boolean = () => false) {
+    private readonly busy: () => boolean = () => false,
+    private readonly brain?: BrainFactory) {
     this.advisor = new CoachAdvisor(root);
     this.browser = new CoachManager(root, this.advisor);
   }
   get windowActive() { return this.desktop?.active ?? false; }
-  private get game() { return this.desktop?.memory.game ?? dino; }
+  private get game() { return this.desktop?.game ?? dino; }
   async windows(): Promise<DesktopWindow[]> {
     let session: DesktopSession | undefined;
     try {
@@ -61,9 +61,11 @@ export class GameCoach {
         const { window, profile } = parsed.data;
         if (!window) this.desktop = undefined;
         else {
-          const target = (await this.windows()).find(w => sameWindow(w, window));
+          // Titles change while a game runs; the process and handle say which window it is.
+          const target = (await this.windows()).find(w => sameProcess(w, window));
           if (!target) throw Error("That window changed or closed. Refresh and select it again.");
-          this.desktop = new WindowCoach(new WindowMemory(this.root, target, profile), this.create);
+          await this.desktop?.close();
+          this.desktop = new AgentCoach(this.root, target, profile, this.create, this.brain);
         }
       } finally { this.selecting = false; }
       return this.state();

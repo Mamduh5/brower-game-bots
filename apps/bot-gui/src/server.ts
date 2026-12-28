@@ -11,6 +11,7 @@ import { DesktopManager } from "./desktop-manager.js";
 import { DesktopRecordingManager } from "./desktop-recording-manager.js";
 import { isLocalDesktopRequest } from "./desktop-security.js";
 import { GameCoach } from "./game-coach.js";
+import { RunJournal } from "./agent-journal.js";
 import {
   discoverCatAndDogSummaries,
   getSummaryRelativePathForRun,
@@ -149,6 +150,17 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     response.setHeader("cache-control", "no-store");
     const action = requestUrl.pathname.slice("/api/coach/".length);
     if (request.method === "GET" && action === "state") sendJson(response, 200, coach.state());
+    else if (request.method === "GET" && action.startsWith("evidence/")) {
+      // Saved screenshots and decisions of one run, for working out what went wrong.
+      const [run = "", ...rest] = action.slice("evidence/".length).split("/");
+      const file = rest.join("/");
+      const body = RunJournal.read(repoRoot, run, file);
+      if (!body) { sendJson(response, 404, { error: "No saved evidence for that run." }); return; }
+      response.setHeader("content-type", contentTypeForPath(file));
+      response.setHeader("content-security-policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+      response.setHeader("x-frame-options", "DENY");
+      response.end(body);
+    }
     else if (request.method === "GET" && action === "windows") {
       try { sendJson(response, 200, { windows: await coach.windows() }); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Unable to list games." }); }

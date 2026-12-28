@@ -86,7 +86,11 @@ dt { font-size: 13px; color: var(--muted); }
 .scoreboard dd { font-size: 23px; font-weight: 670; }
 #score { color: var(--brand); }
 .scoreboard.desktop { grid-template-columns: max-content minmax(0, 1fr); gap: 26px; }
-#progress { color: var(--brand); overflow-wrap: anywhere; font-size: 16px; font-weight: 600; }
+#progress { color: var(--ink); overflow-wrap: anywhere; font-size: 14px; font-weight: 500; }
+#window-limits { margin-top: 10px; }
+#window-limits label { font-size: 13px; }
+#window-limits input { display: block; width: 100px; margin-top: 4px; }
+#conversation li { white-space: pre-wrap; color: var(--ink); }
 #activity { border-top: 1px solid var(--line); padding-top: 12px; }
 .examples { gap: 6px; }
 .examples button, .minor { font-size: 13px; padding: 5px 8px; border-color: var(--line); font-weight: 500; }
