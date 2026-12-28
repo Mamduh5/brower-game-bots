@@ -69,7 +69,7 @@ class World implements DesktopSession {
 const nothing = { mode: "keep", description: "", region: { x1: 0, y1: 0, x2: 0, y2: 0 }, player: { x: 0, y: 0 }, targets: [], control: "pointer", left_key: "", right_key: "", key: "", seconds: 0 } as const;
 type Reply = Partial<Omit<Turn, "actions" | "reflex">> & { actions?: Partial<Turn["actions"][number]>[]; reflex?: object };
 const turn = (reply: Reply = {}) => ({
-  scene: "", assessment: "none", assessment_note: "", plan: "", wait_ms: 0, status: "continue", say: "", remember: [], reusable_step: "",
+  scene: "", assessment: "none", assessment_note: "", plan: "", wait_ms: 0, status: "continue", say: "", remember: [],
   ...reply,
   reflex: reply.reflex ?? nothing,
   actions: (reply.actions ?? []).map(a => ({ kind: "click", x: 0, y: 0, x2: 0, y2: 0, key: "", ms: 0, amount: 0, label: "", ...a }))
@@ -85,7 +85,7 @@ function brain(script: (request: BrainRequest, call: number) => unknown): Brain 
   } };
 }
 function agent(world: World, mind: Brain, knowledge: Knowledge = emptyKnowledge(), objective = "Start the game", journal: Record<string, unknown>[] = []) {
-  return new GameAgent({ session: world, window, objective, knowledge, brain: mind, save: () => {}, journal: { record: e => { journal.push(e); } } });
+  return new GameAgent({ session: world, window, objective, knowledge, brain: mind, patienceMs: 0, save: () => {}, journal: { record: e => { journal.push(e); } } });
 }
 async function until(condition: () => boolean, ms = 4000) {
   const end = Date.now() + ms;
@@ -96,34 +96,17 @@ describe("instruction-guided game agent", { timeout: 20_000 }, () => {
   it("looks, clicks, checks the result, remembers, and completes only after a second look", async () => {
     const world = new World(), knowledge = emptyKnowledge();
     const mind = brain((_, call) => call === 1
-      ? turn({ scene: "Menu with a start button", actions: [startButton], reusable_step: "Press start" })
+      ? turn({ scene: "Menu with a start button", actions: [startButton] })
       : turn({ assessment: "worked", status: "done", say: "The game started.", remember: ["The orange button starts the game."] }));
     const run = await agent(world, mind, knowledge).run();
     expect(run.outcome).toBe("complete");
     expect(mind.requests).toHaveLength(3);
     expect(world.screen).toBe("play");
     expect(knowledge.notes.map(n => n.text)).toEqual(["The orange button starts the game."]);
-    expect(knowledge.steps.map(s => s.name)).toEqual(["Press start"]);
     // Only the page is sent and clicked: the browser strip above it is cut away.
     expect(mind.requests[0]!.images[0]).toMatchObject({ width: 400, height: 320 });
     expect(world.inputs[0]).toMatchObject({ kind: "click", point: { x: 0.5, y: expect.closeTo(0.6) } });
     expect(world.closed).toBe(true);
-
-    // The same screen and objective need no model call to get past the menu.
-    const again = new World();
-    const second = brain((_, call) => turn({ assessment: call === 1 ? "worked" : "none", status: "done" }));
-    expect((await agent(again, second, knowledge).run()).outcome).toBe("complete");
-    expect(again.screen).toBe("play");
-    expect(second.requests).toHaveLength(2);
-    expect(knowledge.steps[0]!.uses).toBe(1);
-  });
-
-  it("does not replay a remembered step for a different objective", async () => {
-    const knowledge = emptyKnowledge();
-    await agent(new World(), brain((_, c) => c === 1 ? turn({ actions: [startButton], reusable_step: "Press start" }) : turn({ assessment: "worked", status: "done" })), knowledge).run();
-    const world = new World();
-    await agent(world, brain(() => turn({ status: "done" })), knowledge, "Read the menu and tell me what it says").run();
-    expect(world.screen).toBe("menu");
   });
 
   it("holds back input when the user speaks while the model is thinking, and passes the words on unchanged", async () => {

@@ -62,7 +62,7 @@
           <section aria-label="Gameplay">
             <form id="setup">
               <div id="desktop-setup" hidden>
-                <p>An AI model looks at the game, works out how to play it and controls the mouse and keyboard. Screenshots of the game page and your messages are sent to that provider. Switching back here pauses input; sending a message carries on. Press <kbd>F8</kbd> to stop.</p>
+                <p>The bot learns a game with an AI model, then plays what it has learned by itself. Whenever the model is used, screenshots of the game page and your messages are sent to that provider. Switching back here pauses input; sending a message carries on. Press <kbd>F8</kbd> to stop.</p>
                 <p id="brain" class="hint"></p>
                 <label class="permission"><input type="checkbox" id="permitted" autocomplete="off"> This game allows automation and I have permission to use the bot.</label>
               </div>
@@ -73,8 +73,17 @@
               </div>
               <p id="goals" class="hint" hidden>Write it the way you would tell a person, in any language.</p>
               <div id="window-limits" class="row" hidden>
-                <label>Stop after (minutes)<input id="minutes" type="number" required min="1" max="60" value="10"></label>
+                <label>Mode
+                  <select id="mode" aria-describedby="mode-hint">
+                    <option value="learn">Learn</option>
+                    <option value="adaptive" selected>Adaptive</option>
+                    <option value="independent">Independent</option>
+                  </select>
+                </label>
+                <label>Stop after (minutes)<input id="minutes" type="number" required min="1" max="60" value="30"></label>
+                <label>Stop after stages cleared <span>(optional)</span><input id="wins" type="number" min="1" max="100" placeholder="From objective"></label>
               </div>
+              <p id="mode-hint" class="hint" hidden></p>
               <details id="limits">
                 <summary id="limits-summary">Run limits</summary>
                 <div class="row">

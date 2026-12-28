@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
-  addMessage, addNote, GameAgent, Reply, replyInstructions, replySchema, samePage,
-  type AgentPhase, type Brain, type Line
+  addMessage, addNote, agentModes, BrainError, GameAgent, goalFor, Reply, replyInstructions, replySchema, samePage,
+  type AgentMode, type AgentPhase, type Brain, type Line
 } from "@game-bots/agent-player";
 import type { DesktopSession, DesktopWindow } from "@game-bots/environment-sdk";
 import { RunJournal } from "./agent-journal.js";
@@ -13,7 +13,10 @@ const Command = z.object({
   action: z.enum(["start", "instruct", "pause", "resume", "forget", "reset"]),
   permitted: z.boolean().optional(), id: z.string().max(80).optional(),
   text: z.string().trim().min(1).max(1000).optional(),
-  minutes: z.number().int().min(1).max(60).optional()
+  minutes: z.number().int().min(1).max(60).optional(),
+  mode: z.enum(agentModes).optional(),
+  /** Stop after this many stage clears. */
+  wins: z.number().int().min(1).max(100).optional()
 }).strict();
 
 // Only unmistakable commands are handled here, so they work without the model.
@@ -25,6 +28,8 @@ export const sameProcess = (a: DesktopWindow, b: DesktopWindow) =>
   a.handle === b.handle && a.pid === b.pid && a.processStartedAt === b.processStartedAt && a.processName === b.processName;
 
 export type BrainFactory = () => Brain & { description?: string };
+/** Independent play gets no way to reach a provider at all. */
+const noModel: Brain = { ask: () => Promise.reject(new BrainError("Independent mode never calls the model.")) };
 
 /** The coach's side of one selected window: conversation, runs and saved learning. */
 export class AgentCoach {
@@ -41,6 +46,7 @@ export class AgentCoach {
   private message = "";
   private report = "";
   private chat: Brain | undefined;
+  private mode: AgentMode = "adaptive";
 
   constructor(private readonly root: string, private readonly window: DesktopWindow, name: string | undefined,
     private readonly create: () => DesktopSession, private readonly brain: BrainFactory = () => new VisionBrain(root)) {
@@ -60,12 +66,15 @@ export class AgentCoach {
     const brain = VisionBrain.status(this.root);
     const saved = [
       ...knowledge.notes.slice().reverse().map(n => ({ id: n.id, source: n.source === "user" ? "from you" : "learned", status: "note", detail: n.text })),
-      ...knowledge.steps.map(s => ({ id: s.id, source: "learned", status: "repeatable step", detail: `${s.name} (replayed ${s.uses} times without an AI call)` })),
+      ...knowledge.skills.map(k => ({ id: k.id, source: "skill", status: k.status, detail:
+        `${k.name} (${k.kind}): used ${k.uses} times on its own` + (k.kind === "play" ? `, ${k.plays.map(p => `${p.reflex?.description ?? "leave controls alone"} ${p.wins} won/${p.losses} lost`).join("; ")}` : "") })),
+      ...knowledge.cards.map((card, i) => ({ id: "card-" + i, source: "choice", status: `value ${card.value}/10`, detail: card.label })),
       ...(knowledge.reflex ? [{ id: "reflex", source: "learned", status: "reflex", detail: knowledge.reflex.description }] : [])
     ];
     return {
-      game: this.game, phase: this.phase, objective: this.record.objective, target: null, score: null,
+      game: this.game, phase: this.phase, objective: this.record.objective, score: null,
       activity: agent?.activity ?? "Ready. Describe what you want in your own words.",
+      wins: agent?.wins ?? 0,
       message: this.replying ? "Thinking about your message…" : this.message,
       strategy: agent?.plan ?? "", progress: agent?.scene ?? "",
       reflex: agent?.reflexStatus ?? "",
@@ -73,7 +82,12 @@ export class AgentCoach {
       decisions: agent?.recent ?? [],
       conversation: this.transcript.slice(-30),
       knowledge: saved, results: this.record.results,
-      metrics: agent ? { inputSteps: agent.actions, aiCalls: agent.calls, estimatedCost: "$" + agent.usd.toFixed(4) } : {},
+      metrics: agent ? {
+        aiCalls: agent.calls, estimatedCost: "$" + agent.usd.toFixed(4), localActions: agent.localActions,
+        stagesCleared: agent.wins, losses: agent.losses,
+        aiAskedBecause: Object.entries(agent.asked).map(([why, n]) => `${why} ×${n}`).join(", ") || "never"
+      } : {},
+      mode: agent && this.task ? agent.mode : this.mode, target: agent?.target || goalFor(knowledge, this.record.objective) || null,
       brain, report: this.report
     };
   }
@@ -81,7 +95,8 @@ export class AgentCoach {
   async control(raw: unknown): Promise<void> {
     const parsed = Command.safeParse(raw);
     if (!parsed.success) throw Error("Invalid window command or limits.");
-    const { action, permitted, id, text, minutes } = parsed.data;
+    const { action, permitted, id, text, minutes, mode, wins } = parsed.data;
+    if (mode && !this.active) this.mode = mode;
     if (action === "pause") { await this.agent?.pause("Paused."); return; }
     if (action === "forget" || action === "reset") {
       if (this.active) throw Error("Stop before editing saved learning.");
@@ -93,7 +108,9 @@ export class AgentCoach {
       }
       const k = this.record.knowledge;
       k.notes = k.notes.filter(n => n.id !== id);
-      k.steps = k.steps.filter(s => s.id !== id);
+      k.skills = k.skills.filter(skill => skill.id !== id);
+      const card = /^card-(\d+)$/.exec(id ?? "");
+      if (card) k.cards.splice(Number(card[1]), 1);
       if (id === "reflex") k.reflex = null;
       this.store.save(this.record);
       this.message = "Removed.";
@@ -108,7 +125,7 @@ export class AgentCoach {
       return;
     }
     if (!text) throw Error("Enter an objective.");
-    await this.start(text, minutes);
+    await this.start(text, minutes, wins);
   }
 
   private async hear(text: string | undefined, permitted?: boolean) {
@@ -130,6 +147,13 @@ export class AgentCoach {
     addMessage(this.record.knowledge, text);
     this.store.save(this.record);
     this.message = "";
+    if (this.mode === "independent") {
+      const last = this.record.results[0];
+      this.transcript.push({ at: new Date().toISOString(), from: "bot", text: /\p{Script=Thai}/u.test(text)
+        ? `โหมด Independent อ่านข้อความไม่ได้ เพราะต้องใช้ AI บันทึกข้อความไว้แล้ว${last ? ` รอบล่าสุด: ${last.reason}` : ""}`
+        : `Independent mode cannot read messages, because that needs AI. I saved yours.${last ? ` Last run: ${last.reason}` : ""}` });
+      return;
+    }
     this.replying = true;
     void this.reply(text).finally(() => { this.replying = false; });
   }
@@ -156,10 +180,13 @@ export class AgentCoach {
     }
   }
 
-  private async start(objective: string, minutes?: number) {
+  private async start(objective: string, minutes?: number, wins?: number) {
     if (this.active) throw Error("Stop the current run first.");
+    const mode = this.mode;
+    if (mode === "independent" && !this.record.knowledge.skills.length)
+      throw Error("Nothing has been learned for this game yet. Run it once in Learn or Adaptive mode first.");
     // Fails here, before touching the game, when no key or limit is configured.
-    const brain = this.brain();
+    const brain = mode === "independent" ? noModel : this.brain();
     this.starting = true;
     this.stopRequested = false;
     this.agent = undefined;
@@ -179,17 +206,19 @@ export class AgentCoach {
       this.transcript.push({ at: new Date().toISOString(), from: "you", text: objective });
       const agent = new GameAgent({
         session, window: live, objective, knowledge: this.record.knowledge, brain, journal,
-        transcript: this.transcript, save: () => this.store.save(this.record), ...(minutes ? { minutes } : {})
+        transcript: this.transcript, save: () => this.store.save(this.record), mode, ...(minutes ? { minutes } : {}), ...(wins ? { wins } : {})
       });
       this.agent = agent;
       this.runs++;
       const startedAt = new Date(), began = performance.now();
       this.task = agent.run().then(({ outcome, reason }) => {
         this.message = reason;
+        this.mode = agent.mode;
         this.record.results.unshift({
           id: randomUUID(), startedAt: startedAt.toISOString(), objective: objective.slice(0, 500), outcome,
           reason: reason.slice(0, 1500), actions: agent.actions, calls: agent.calls, usd: agent.usd,
-          seconds: Math.round((performance.now() - began) / 100) / 10, evidence: journal.run
+          seconds: Math.round((performance.now() - began) / 100) / 10, evidence: journal.run,
+          mode: agent.mode, wins: agent.wins, losses: agent.losses, localActions: agent.localActions
         });
         this.store.save(this.record);
       }).catch(error => { this.message = "The run ended unexpectedly: " + String(error?.message ?? error).slice(0, 300); })

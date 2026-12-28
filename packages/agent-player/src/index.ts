@@ -19,5 +19,7 @@ export * from "./agent/frames.js";
 export * from "./agent/protocol.js";
 export * from "./agent/prompt.js";
 export * from "./agent/reflex.js";
+export * from "./agent/recognize.js";
+export * from "./agent/skills.js";
 export * from "./agent/knowledge.js";
 export * from "./agent/game-agent.js";

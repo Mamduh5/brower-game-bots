@@ -4,6 +4,13 @@ const usd = amount => "$" + amount.toFixed(6);
 const running = () => ["starting", "playing", "paused"].includes(state?.phase);
 const money = amount => "$" + Number(amount).toFixed(amount < 1 ? 3 : 2);
 const desktop = () => state?.game.kind === "window";
+const modeHints = {
+  learn: "The AI looks at every step while the bot records what it can do by itself. This costs the most.",
+  adaptive: "The bot uses what it has learned and asks the AI only for unfamiliar screens or repeated failure.",
+  independent: "No AI calls at all. The bot stops and says why when it cannot continue by itself."
+};
+const independent = () => byId("mode").value === "independent";
+let shownMode = "";
 const picker = byId("game-picker");
 let state;
 let online = false;
@@ -127,7 +134,7 @@ function controls() {
   byId("window").disabled = switchBlocked || listing || !windows.length;
   byId("profile").disabled = switchBlocked || listing;
   byId("cancel-picker").disabled = pending.has("select");
-  byId("start").disabled = switchBlocked || missingPermission || (desktop() && !!state.brain.problem);
+  byId("start").disabled = switchBlocked || missingPermission || (desktop() && !independent() && !!state.brain.problem);
   byId("start").textContent = !draft && ["stopped", "assistance", "complete"].includes(state?.phase) ? "Retry" : "Start bot";
   byId("start").hidden = active;
   byId("objective").disabled = active || busy;
@@ -136,6 +143,9 @@ function controls() {
   byId("permitted").disabled = busy;
   byId("limits").hidden = active || desktop();
   byId("window-limits").hidden = active || !desktop();
+  byId("mode-hint").hidden = byId("window-limits").hidden;
+  byId("mode-hint").textContent = modeHints[byId("mode").value];
+  byId("brain").hidden = independent();
   byId("stop-hint").hidden = !active;
   byId("stop").hidden = !active && !pending.has("start");
   byId("pause").hidden = !active;
@@ -207,6 +217,8 @@ function render(next) {
   byId("game-source").textContent = byId("game-source").title = desktop()
     ? windowName(next.game.window) : "Normal speed · Isolated browser";
   if (running() && picker.open) picker.close();
+  // A message can change the mode, so follow the coach when it does.
+  if (next.mode && (changed || next.mode !== shownMode)) byId("mode").value = shownMode = next.mode;
   if (!draft || running()) byId("objective").value = next.objective || (desktop() ? "" : "Play this game and reach 300 points.");
   byId("conversation").hidden = !next.conversation?.length;
   update("conversation", next.conversation ?? [], () => (next.conversation ?? []).map(line =>
@@ -411,13 +423,15 @@ picker.addEventListener("close", () => {
   byId("profile").value = "";
 });
 byId("permitted").addEventListener("change", controls);
+byId("mode").addEventListener("change", controls);
 byId("limits").addEventListener("input", showLimits);
 byId("limits").addEventListener("invalid", () => { byId("limits").open = true; }, true);
 byId("objective").addEventListener("input", () => { draft = true; controls(); });
 byId("setup").addEventListener("submit", event => {
   event.preventDefault();
   if (byId("start").disabled) return;
-  const bounds = desktop() ? { minutes: byId("minutes").valueAsNumber } : limits();
+  const wins = byId("wins").valueAsNumber;
+  const bounds = desktop() ? { minutes: byId("minutes").valueAsNumber, mode: byId("mode").value, ...(Number.isInteger(wins) ? { wins } : {}) } : limits();
   void control("start", { text: byId("objective").value.trim(), ...bounds });
 });
 byId("coach").addEventListener("submit", event => {
@@ -431,7 +445,8 @@ byId("coach").addEventListener("submit", event => {
     return;
   }
   const permitted = desktop() && byId("permitted").checked ? { permitted: true } : {};
-  void control("instruct", { text: byId("instruction").value.trim(), ...(invalid || desktop() ? {} : limits()), ...permitted });
+  const mode = desktop() && !running() ? { mode: byId("mode").value } : {};
+  void control("instruct", { text: byId("instruction").value.trim(), ...(invalid || desktop() ? {} : limits()), ...permitted, ...mode });
 });
 for (const button of document.querySelectorAll(".examples button")) {
   button.addEventListener("click", () => {

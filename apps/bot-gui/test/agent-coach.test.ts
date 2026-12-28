@@ -42,7 +42,7 @@ class Host { windows = [window]; actions: DesktopAction[] = []; create = () => n
 
 const reflex = { mode: "keep", description: "", region: { x1: 0, y1: 0, x2: 0, y2: 0 }, player: { x: 0, y: 0 }, targets: [], control: "pointer", left_key: "", right_key: "", key: "", seconds: 0 };
 const turn = (extra: object = {}) => ({ scene: "A menu", assessment: "none", assessment_note: "", plan: "Open it", actions: [], reflex,
-  wait_ms: 0, status: "continue", say: "", remember: [], reusable_step: "", ...extra });
+  wait_ms: 0, status: "continue", say: "", remember: [], ...extra });
 const press = { kind: "click", x: 500, y: 500, x2: 0, y2: 0, key: "", ms: 0, amount: 0, label: "menu" };
 
 let root: string, host: Host, coach: GameCoach, requests: BrainRequest[], script: (request: BrainRequest) => unknown;
@@ -107,6 +107,19 @@ describe("window agent in the coach", { timeout: 20_000 }, () => {
     await send("start", { text: "Open it again", permitted: true });
     await settled("complete");
     expect(requests[0]!.prompt).toContain("The grey square opens the menu.");
+  });
+
+  it("plays independently without ever building a provider, and says what is missing", async () => {
+    await select();
+    await expect(send("start", { text: "Play", permitted: true, mode: "independent" })).rejects.toThrow("Nothing has been learned");
+    script = () => turn({ status: "done", screen: { name: "grey", kind: "menu", anchors: [], advance: { x: 0, y: 0 }, options: [] } });
+    await send("start", { text: "Play", permitted: true, mode: "learn" });
+    await settled("complete");
+    expect((coach.state() as any).mode).toBe("learn");
+    const asked = requests.length;
+    await send("instruct", { text: "what did you learn?", mode: "independent" });
+    expect((coach.state() as any).conversation.at(-1).text).toContain("Independent mode cannot read messages");
+    expect(requests).toHaveLength(asked);
   });
 
   it("answers messages between runs without any input, and saves what they teach", async () => {

@@ -7,7 +7,8 @@ import type { DesktopWindow } from "@game-bots/environment-sdk";
 
 const Result = z.object({
   id: z.string(), startedAt: z.string(), objective: z.string(), outcome: z.string(), reason: z.string().max(1500),
-  actions: z.number(), calls: z.number(), usd: z.number(), seconds: z.number(), evidence: z.string().optional()
+  actions: z.number(), calls: z.number(), usd: z.number(), seconds: z.number(), evidence: z.string().optional(),
+  mode: z.string().max(20).optional(), wins: z.number().optional(), losses: z.number().optional(), localActions: z.number().optional()
 });
 export type RunResult = z.infer<typeof Result>;
 const GameRecord = z.object({

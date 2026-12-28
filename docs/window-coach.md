@@ -1,6 +1,6 @@
 # Teaching a game in a Windows window
 
-The window agent looks at screenshots with a vision model, decides what to do, controls the mouse and keyboard, checks what happened and saves what it learns. You talk to it in your own words, in any language the model understands.
+The window agent learns a game with a vision model and then plays what it has learned by itself. It looks at screenshots, controls the mouse and keyboard, checks what happened and saves what it can reuse. You talk to it in your own words, in any language the model understands.
 
 ## Set up an AI key
 
@@ -26,21 +26,43 @@ Costs are estimates from token counts, using rates in [agent-model.ts](../apps/b
 1. Open a game that allows automation, with no chat, payment prompt or private material in the window.
 2. Double-click **[Start Game Coach.cmd](../Start%20Game%20Coach.cmd)** and keep its console open. The default address is [Game coach](http://127.0.0.1:5178/).
 3. Choose **Change game**, pick the window and select **Use this window**.
-4. Confirm permission, describe what you want and choose **Start bot**. Leave the mouse and keyboard alone while it plays.
+4. Confirm permission, describe what you want, choose a **Mode** and choose **Start bot**. Leave the mouse and keyboard alone while it plays.
 
 Screenshots of the game page and your messages are sent to the chosen provider. In a browser window the agent limits itself to the page area, not the tabs or address bar.
 
+## Modes
+
+| Mode | When the model is used | Use it to |
+| --- | --- | --- |
+| **Learn** | At every step. | Study a new game, or find out why it fails. |
+| **Adaptive** (default) | For a new objective wording, a screen it does not know, a learned action that stops working, two defeats in a row, and your messages. | Play, filling gaps as they appear. |
+| **Independent** | Never. No provider is even constructed. | Play what is already learned. It stops and says why when it cannot go on. |
+
+**Stop after stages cleared** is optional. Without it the number is taken from your objective, which the model reads once; Independent mode can only use a number that was read before or typed here.
+
+## What it learns
+
+While the model plays, it also describes each screen: what kind it is (menu, live play, a choice, a cleared stage, a defeat), which parts always look the same, where the button to continue is, and how much it wants each choice. The bot cuts those pictures out of its own screenshots and keeps them as **skills**:
+
+- A screen is recognised by finding its pictures again, not by position in a script or by timing.
+- A menu or result skill presses its button. A choice skill finds the cards it has met, in any order, and takes the one it values most. A live-play skill runs the reflex the model set up, or leaves the controls alone.
+- A skill is **unverified** until two uses had the intended effect (**validated**). After repeated failures it is **failed** and no longer run; the model is asked again in Learn and Adaptive.
+- Ways of playing are scored by the stages they actually won and lost.
+
+Skills are tied to the size of the game's page on screen. After resizing the window or changing zoom or display scale, expect the bot to learn the screens again.
+
 ## While it plays
 
-- Switch to the coach page and write anything: a correction, an explanation or a question. Switching away pauses input. A new message resumes it.
+- Switch to the coach page and write anything: a correction, an explanation or a question. Switching away pauses input. A new message resumes it. Independent mode cannot read messages, apart from plain stop and pause words.
 - The model works out menus and controls by trying them and comparing screenshots. It asks you when it is stuck.
 - For fast moments it sets up a small local controller (a "reflex") that follows coloured objects or taps a key, with no model calls. It is simple colour tracking, so it suits some games and not others.
 - Press **F8** or choose **Stop** to stop. Control, Alt and function keys are never sent.
-- A run stops at the minutes limit (10 by default) or the spending limit.
+- A run stops at the minutes limit (30 by default) or the spending limit.
+- The run panel shows AI calls, estimated cost, actions taken on its own, stages cleared, defeats and why the model was asked.
 
 ## What is remembered
 
-Each game has one record in `data/coach/games/`, matched by your game name, or by the process and page title. It keeps notes, your messages, screens it has already worked out (replayed without a model call), the last useful reflex and recent results. **Forget** removes one item and **Reset** clears the selected game.
+Each game has one record in `data/coach/games/`, matched by your game name, or by the process and page title. It keeps notes, your messages, skills, learned choices, the last useful reflex and recent results, and survives restarting the coach. **Forget** removes one item and **Reset** clears the selected game.
 
 The older per-window books in `data/coach/windows/` are not read by this agent. Chrome Dino keeps its own learning and is unchanged.
 
@@ -54,8 +76,8 @@ Each run writes `artifacts/agent/<run>/` with the screenshots the model saw, its
 node scripts/agent-live.mjs --url "<game url>" --objective "<what you want>" --allow-paid
 ```
 
-`--allow-paid` uses your keys. Add `--provider` and `--model` to compare models, and `--budget-usd` to cap this month's recorded spending across both providers. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
+`--allow-paid` uses your keys. Add `--provider` and `--model` to compare models, and `--budget-usd` to cap this month's recorded spending across both providers. `--mode independent` needs no key and refuses any network request from the script. `--wins` sets the stages to clear, `--viewport` the page size, and runs that share one `--out` folder share what was learned. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
 
 ## Limits
 
-The model takes about 4 to 16 seconds per decision, so games that need fast reactions depend on the reflex, and a round can be lost before it reacts. It reads small text well but can still be wrong, so check important answers. Real native input with this agent has not yet been verified on a live game. The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.
+The model takes about 4 to 16 seconds per decision, so games that need fast reactions depend on the reflex, and a round can be lost before it reacts. It reads small text well but can still be wrong, so check important answers. Skills suit games whose screens can be told apart by fixed pictures; a game whose menus or cards are animated all the time, or that is played in 3D, has not been tried and may not work. Only one game has been learned this way so far. Results are in the [skill learning record](skill-learning.md). The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.

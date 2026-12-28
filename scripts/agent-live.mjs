@@ -3,6 +3,12 @@
 //
 //   node scripts/agent-live.mjs --url <game> --objective "<words>" --allow-paid
 //   node scripts/agent-live.mjs --url <game> --objective "<words>" --manual
+//   node scripts/agent-live.mjs --url <game> --objective "<words>" --mode independent
+//
+// --mode learn|adaptive|independent sets how much the model is used (default
+// adaptive). --wins stops after that many stage clears. Runs sharing one --out
+// share what was learned (<out>/knowledge.json). An independent run refuses all
+// network requests from this process, so "no API calls" is enforced and counted.
 //
 // --allow-paid uses the model and limits from .env.coach and costs money.
 // --provider and --model pick another configured model for this run, and
@@ -15,7 +21,7 @@
 // While it runs, a file <out>/say.txt is delivered to the agent as a user
 // message, and a file <out>/stop ends the run.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -28,10 +34,25 @@ import { ledgerFile, readLedger, usd } from "../apps/bot-gui/dist/coach-budget.j
 const { values } = parseArgs({ options: {
   url: { type: "string" }, objective: { type: "string" }, out: { type: "string", default: "artifacts/agent-live" },
   minutes: { type: "string", default: "8" }, manual: { type: "boolean" }, "allow-paid": { type: "boolean" },
-  provider: { type: "string" }, model: { type: "string" }, "budget-usd": { type: "string" }
+  provider: { type: "string" }, model: { type: "string" }, "budget-usd": { type: "string" },
+  mode: { type: "string", default: "adaptive" }, wins: { type: "string" },
+  // Learned screens are tied to the size of the page they were learned on.
+  viewport: { type: "string", default: "1536x720" },
+  // A folder for the game's own saved progress. Without it every run starts a new game.
+  profile: { type: "string" }
 } });
-if (!values.url || !values.objective || !(values.manual || values["allow-paid"]))
-  throw Error("Give --url, --objective and either --manual (no API calls) or --allow-paid (uses .env.coach).");
+const [width, height] = values.viewport.split("x").map(Number);
+const independent = values.mode === "independent";
+if (!["learn", "adaptive", "independent"].includes(values.mode)) throw Error("--mode is learn, adaptive or independent.");
+if (!values.url || !values.objective || !(independent || values.manual || values["allow-paid"]))
+  throw Error("Give --url, --objective and either --mode independent, --manual (no API calls) or --allow-paid (uses .env.coach).");
+let requestsSent = 0;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (...args) => {
+  requestsSent++;
+  if (independent) throw Error("An independent run must not make network requests");
+  return realFetch(...args);
+};
 
 const root = path.resolve(import.meta.dirname, "..");
 const out = path.resolve(values.out);
@@ -39,15 +60,17 @@ mkdirSync(path.join(out, "turns"), { recursive: true });
 const knowledgeFile = path.join(out, "knowledge.json");
 const knowledge = existsSync(knowledgeFile) ? JSON.parse(readFileSync(knowledgeFile, "utf8")) : emptyKnowledge();
 
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1211, height: 908 } });
+const browser = values.profile
+  ? await chromium.launchPersistentContext(path.resolve(values.profile), { viewport: { width, height } })
+  : await chromium.launch();
+const page = browser.pages?.()[0] ?? await browser.newPage(values.profile ? {} : { viewport: { width, height } });
 await page.goto(values.url, { waitUntil: "load" });
 await page.waitForTimeout(3000);
 
 const cdp = await page.context().newCDPSession(page);
 const window = async () => ({ handle: "1", pid: 1, processStartedAt: "0", processName: "headless-test", title: await page.title(),
-  dpi: 96, bounds: { x: 0, y: 0, width: 1211, height: 908 } });
-const point = p => [p.x * 1210, p.y * 907];
+  dpi: 96, bounds: { x: 0, y: 0, width, height } });
+const point = p => [p.x * (width - 1), p.y * (height - 1)];
 let armed = false;
 const held = { keys: new Set(), buttons: new Set() };
 /** The same interface the Windows helper implements, backed by one page. */
@@ -63,7 +86,7 @@ const session = {
   },
   /** Like the helper's small capture, 320 pixels on the long side, for the reflex. */
   async observeMacro() {
-    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1211, height: 908, scale: 320 / 1211 } });
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 320 / Math.max(width, height) } });
     const png = Buffer.from(data, "base64");
     return { window: await window(), geometry: "page", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
   },
@@ -129,11 +152,14 @@ function paid() {
     return answer;
   } };
 }
-const brain = values.manual ? manual : paid();
+const noModel = { async ask() { throw Error("An independent run must not ask the model"); } };
+const brain = independent ? noModel : values.manual ? manual : paid();
 
 const journal = new RunJournal(out);
+const recordedBefore = recorded();
 const agent = new GameAgent({
   session, window: await window(), objective: values.objective, knowledge, brain, journal, minutes: Number(values.minutes),
+  mode: values.mode, ...(values.wins ? { wins: Number(values.wins) } : {}),
   save: () => writeFileSync(knowledgeFile, JSON.stringify(knowledge, null, 1))
 });
 console.log("Evidence", path.join(out, "artifacts", "agent", journal.run, "report.html"));
@@ -153,7 +179,13 @@ const watch = setInterval(() => {
 
 const result = await agent.run();
 clearInterval(watch);
-writeFileSync(path.join(out, "final.png"), await page.screenshot());
-console.log("RESULT", JSON.stringify({ ...result, calls: agent.calls, usd: agent.usd, inputSteps: agent.actions }));
+const final = await page.screenshot();
+writeFileSync(path.join(out, "final.png"), final);
+writeFileSync(path.join(out, "artifacts", "agent", journal.run, "final.png"), final);
+const summary = { run: journal.run, ...result, ...agent.metrics, inputSteps: agent.actions, requestsSent,
+  seconds: Math.round(performance.now() / 100) / 10, recordedUsdThisRun: Number((recorded() - recordedBefore).toFixed(5)),
+  skills: knowledge.skills.map(k => `${k.name}:${k.kind}:${k.status}`) };
+appendFileSync(path.join(out, "runs.jsonl"), JSON.stringify(summary) + "\n");
+console.log("RESULT", JSON.stringify(summary));
 if (!values.manual) console.log("RECORDED this month $" + recorded().toFixed(4));
 await browser.close();

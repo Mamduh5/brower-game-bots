@@ -2,6 +2,18 @@ import { z } from "zod";
 import { DesktopKeySchema, type DesktopAction } from "@game-bots/environment-sdk";
 import type { Area } from "./frames.js";
 
+/** The kinds of screen a game has, as far as the local skills care. */
+export const screenKinds = ["menu", "play", "choice", "win", "loss", "other"] as const;
+export type ScreenKind = typeof screenKinds[number];
+
+/**
+ * learn: the model decides every step and the bot records what it can reuse.
+ * adaptive: the bot acts on its own and asks only when it cannot.
+ * independent: no model calls at all.
+ */
+export const agentModes = ["learn", "adaptive", "independent"] as const;
+export type AgentMode = typeof agentModes[number];
+
 /**
  * What a vision model returns for one look at the game. The shape is flat so the
  * same JSON schema works with the strict output modes of both providers.
@@ -31,6 +43,17 @@ const Reflex = z.object({
 });
 export type ReflexSpec = z.infer<typeof Reflex>;
 
+const rect = { x1: coordinate, y1: coordinate, x2: coordinate, y2: coordinate };
+const noScreen = { name: "", kind: "other" as const, anchors: [], advance: { x: 0, y: 0 }, options: [] };
+/** What the bot should remember about this screen to handle it by itself. */
+const Screen = z.object({
+  name: text(60),
+  kind: z.enum(screenKinds).catch("other"),
+  anchors: z.array(z.object(rect)).max(3).catch([]),
+  advance: Point.catch({ x: 0, y: 0 }),
+  options: z.array(z.object({ ...rect, label: text(80), value: whole(0, 10) })).max(6).catch([])
+});
+
 export const Turn = z.object({
   scene: text(600),
   assessment: z.enum(["worked", "partly", "no_effect", "failed", "none"]).catch("none"),
@@ -43,7 +66,10 @@ export const Turn = z.object({
   status: z.enum(["continue", "done", "ask", "pause"]),
   say: text(1200),
   remember: z.array(text(300)).max(5).catch([]),
-  reusable_step: text(60)
+  screen: Screen.catch(noScreen).default(noScreen),
+  goal_wins: whole(0, 100).default(0),
+  choices: z.array(z.object({ label: text(80), value: whole(0, 10) })).max(12).catch([]).default([]),
+  mode: z.enum(["keep", ...agentModes]).catch("keep").default("keep")
 });
 export type Turn = z.infer<typeof Turn>;
 
@@ -53,6 +79,7 @@ const object = (properties: Record<string, unknown>) =>
   ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const choice = (values: readonly string[]) => ({ type: "string", enum: [...values] });
 const point = object({ x: number, y: number });
+const box = object({ x1: number, y1: number, x2: number, y2: number });
 
 /** JSON schema sent to the provider. Keep it in step with `Turn`. */
 export const turnSchema = object({
@@ -79,7 +106,16 @@ export const turnSchema = object({
   status: choice(["continue", "done", "ask", "pause"]),
   say: string,
   remember: { type: "array", maxItems: 5, items: string },
-  reusable_step: string
+  screen: object({
+    name: string,
+    kind: choice(screenKinds),
+    anchors: { type: "array", maxItems: 3, items: box },
+    advance: point,
+    options: { type: "array", maxItems: 6, items: object({ x1: number, y1: number, x2: number, y2: number, label: string, value: number }) }
+  }),
+  goal_wins: number,
+  choices: { type: "array", maxItems: 12, items: object({ label: string, value: number }) },
+  mode: choice(["keep", ...agentModes])
 });
 
 /** A chat reply when no run is active. */

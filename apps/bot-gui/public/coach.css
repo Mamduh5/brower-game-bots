@@ -89,7 +89,7 @@ dt { font-size: 13px; color: var(--muted); }
 #progress { color: var(--ink); overflow-wrap: anywhere; font-size: 14px; font-weight: 500; }
 #window-limits { margin-top: 10px; }
 #window-limits label { font-size: 13px; }
-#window-limits input { display: block; width: 100px; margin-top: 4px; }
+#window-limits input, #window-limits select { display: block; width: 150px; margin-top: 4px; }
 #conversation li { white-space: pre-wrap; color: var(--ink); }
 #activity { border-top: 1px solid var(--line); padding-top: 12px; }
 .examples { gap: 6px; }

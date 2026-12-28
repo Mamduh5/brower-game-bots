@@ -1,26 +1,25 @@
 import { z } from "zod";
 import { resemblance, signature, around, type Frame } from "./frames.js";
-import { Turn, type ModelAction } from "./protocol.js";
+import type { ModelAction } from "./protocol.js";
 import { ReflexPlan } from "./reflex.js";
+import { Card, Skill } from "./skills.js";
 
 /** Everything the agent keeps about one game between sessions. */
 const Note = z.object({ id: z.string(), text: z.string().max(300), source: z.enum(["user", "agent"]), at: z.string() });
-const Spot = z.object({ x: z.number(), y: z.number(), pixels: z.array(z.number()) });
-const Step = z.object({
-  id: z.string(), name: z.string().max(60), objective: z.string().max(500), screen: z.array(z.number()),
-  spots: z.array(Spot).min(1).max(8), actions: Turn.shape.actions, uses: z.number(), misses: z.number()
-});
 export const Knowledge = z.object({
   notes: z.array(Note).max(80).default([]),
   messages: z.array(z.object({ text: z.string().max(1000), at: z.string() })).max(40).default([]),
-  steps: z.array(Step).max(24).default([]),
-  reflex: ReflexPlan.nullable().default(null)
+  reflex: ReflexPlan.nullable().default(null),
+  /** Screens the bot can handle by itself. */
+  skills: z.array(Skill).max(30).default([]),
+  cards: z.array(Card).max(60).default([]),
+  /** Objectives the model has read, with the stage clears each asks for (0: none). */
+  goals: z.array(z.object({ objective: z.string().max(500), wins: z.number().int().min(0).max(100) })).max(20).default([])
 });
 export type Knowledge = z.infer<typeof Knowledge>;
-export type Step = z.infer<typeof Step>;
-export const emptyKnowledge = (): Knowledge => ({ notes: [], messages: [], steps: [], reflex: null });
+export const emptyKnowledge = (): Knowledge => ({ notes: [], messages: [], reflex: null, skills: [], cards: [], goals: [] });
 
-const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 export function addNote(knowledge: Knowledge, text: string, source: "user" | "agent", now = new Date()) {
   const value = text.trim().slice(0, 300);
@@ -38,35 +37,18 @@ export function addMessage(knowledge: Knowledge, text: string, now = new Date())
   if (knowledge.messages.length > 40) knowledge.messages.splice(0, knowledge.messages.length - 40);
 }
 
-const spotArea = (x: number, y: number) => around(x, y, 0.09, 0.06);
-const spotPixels = (frame: Frame, x: number, y: number) => signature(frame, spotArea(x, y), 8, 6);
-const pressed = (actions: ModelAction[]) => actions.filter(a => a.kind === "click" || a.kind === "double_click" || a.kind === "drag");
+const goalKey = (objective: string) => simplify(objective).slice(0, 500);
+/** Undefined for an objective the model has not read yet. */
+export const goalFor = (knowledge: Knowledge, objective: string) => knowledge.goals.find(g => g.objective === goalKey(objective))?.wins;
 
-/** Remember a navigation step together with what the screen looked like before it. */
-export function learnStep(knowledge: Knowledge, name: string, objective: string, frame: Frame, actions: ModelAction[], now = new Date()) {
-  const clicks = pressed(actions);
-  if (!name || !clicks.length || actions.some(a => a.kind === "key" && a.ms > 500)) return false;
-  const step: Step = {
-    id: "step-" + now.getTime().toString(36), name, objective: simplify(objective).slice(0, 500), screen: signature(frame),
-    spots: clicks.slice(0, 8).map(a => ({ x: a.x / 1000, y: a.y / 1000, pixels: spotPixels(frame, a.x / 1000, a.y / 1000) })),
-    actions, uses: 0, misses: 0
-  };
-  knowledge.steps = knowledge.steps.filter(s => !(s.objective === step.objective && s.name === name));
-  knowledge.steps.push(step);
-  if (knowledge.steps.length > 24) knowledge.steps.shift();
-  return true;
+export function setGoal(knowledge: Knowledge, objective: string, wins: number) {
+  const key = goalKey(objective);
+  // A later step may not mention the count again; that does not erase it.
+  const count = Math.max(0, Math.min(100, Math.round(wins))) || (goalFor(knowledge, objective) ?? 0);
+  knowledge.goals = [...knowledge.goals.filter(g => g.objective !== key), { objective: key, wins: count }].slice(-20);
 }
 
-export function stepMatches(step: Step, frame: Frame, clicksOnly = false) {
-  return (clicksOnly || resemblance(step.screen, signature(frame)) >= 0.9) &&
-    step.spots.every(s => resemblance(s.pixels, spotPixels(frame, s.x, s.y)) >= 0.85);
-}
-
-/** A remembered step for this screen and objective, usable without any model call. */
-export function findStep(knowledge: Knowledge, objective: string, frame: Frame, skip: ReadonlySet<string>) {
-  const goal = simplify(objective).slice(0, 500);
-  return knowledge.steps.find(s => !skip.has(s.id) && s.objective === goal && stepMatches(s, frame));
-}
+const spotPixels = (frame: Frame, x: number, y: number) => signature(frame, around(x, y, 0.09, 0.06), 8, 6);
 
 /** True while the point the model wants to press still looks as it did. */
 export function stillThere(before: Frame, now: Frame, action: ModelAction) {
