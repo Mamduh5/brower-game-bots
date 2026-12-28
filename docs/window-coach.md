@@ -54,8 +54,8 @@ Each run writes `artifacts/agent/<run>/` with the screenshots the model saw, its
 node scripts/agent-live.mjs --url "<game url>" --objective "<what you want>" --allow-paid
 ```
 
-`--allow-paid` uses your keys. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
+`--allow-paid` uses your keys. Add `--provider` and `--model` to compare models, and `--budget-usd` to cap this month's recorded spending across both providers. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
 
 ## Limits
 
-The model takes a few seconds per decision, so games that need fast reactions depend on the reflex. Real native input with this agent has not yet been verified on a live game. The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.
+The model takes about 4 to 16 seconds per decision, so games that need fast reactions depend on the reflex, and a round can be lost before it reacts. It reads small text well but can still be wrong, so check important answers. Real native input with this agent has not yet been verified on a live game. The [validation record](coach-milestone.md) describes the earlier movement-probe coach and Chrome Dino, not this agent.

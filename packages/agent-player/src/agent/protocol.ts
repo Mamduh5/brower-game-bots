@@ -38,6 +38,7 @@ export const Turn = z.object({
   plan: text(600),
   actions: z.array(ModelAction).max(8).catch([]),
   reflex: Reflex,
+  memo: text(1500).default(""),
   wait_ms: whole(0, 15_000),
   status: z.enum(["continue", "done", "ask", "pause"]),
   say: text(1200),
@@ -73,6 +74,7 @@ export const turnSchema = object({
     left_key: string, right_key: string, key: string,
     seconds: number
   }),
+  memo: string,
   wait_ms: number,
   status: choice(["continue", "done", "ask", "pause"]),
   say: string,

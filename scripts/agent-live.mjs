@@ -5,6 +5,8 @@
 //   node scripts/agent-live.mjs --url <game> --objective "<words>" --manual
 //
 // --allow-paid uses the model and limits from .env.coach and costs money.
+// --provider and --model pick another configured model for this run, and
+// --budget-usd caps this month's recorded spending across both providers.
 // --manual makes no API call: each step is written to <out>/turns/NNN/ and the
 // script waits for response.json there. It exercises the whole pipeline with a
 // person or another tool standing in for the model, and says nothing about how
@@ -21,10 +23,12 @@ import { chromium } from "playwright";
 import { emptyKnowledge, GameAgent } from "../packages/agent-player/dist/index.js";
 import { RunJournal } from "../apps/bot-gui/dist/agent-journal.js";
 import { VisionBrain } from "../apps/bot-gui/dist/agent-model.js";
+import { ledgerFile, readLedger, usd } from "../apps/bot-gui/dist/coach-budget.js";
 
 const { values } = parseArgs({ options: {
   url: { type: "string" }, objective: { type: "string" }, out: { type: "string", default: "artifacts/agent-live" },
-  minutes: { type: "string", default: "8" }, manual: { type: "boolean" }, "allow-paid": { type: "boolean" }
+  minutes: { type: "string", default: "8" }, manual: { type: "boolean" }, "allow-paid": { type: "boolean" },
+  provider: { type: "string" }, model: { type: "string" }, "budget-usd": { type: "string" }
 } });
 if (!values.url || !values.objective || !(values.manual || values["allow-paid"]))
   throw Error("Give --url, --objective and either --manual (no API calls) or --allow-paid (uses .env.coach).");
@@ -40,6 +44,7 @@ const page = await browser.newPage({ viewport: { width: 1211, height: 908 } });
 await page.goto(values.url, { waitUntil: "load" });
 await page.waitForTimeout(3000);
 
+const cdp = await page.context().newCDPSession(page);
 const window = async () => ({ handle: "1", pid: 1, processStartedAt: "0", processName: "headless-test", title: await page.title(),
   dpi: 96, bounds: { x: 0, y: 0, width: 1211, height: 908 } });
 const point = p => [p.x * 1210, p.y * 907];
@@ -54,6 +59,12 @@ const session = {
   async health() { return { armed, reason: armed ? null : "Paused", heldKeys: [...held.keys], heldButtons: [...held.buttons] }; },
   async observe() {
     const png = await page.screenshot();
+    return { window: await window(), geometry: "page", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
+  },
+  /** Like the helper's small capture, 320 pixels on the long side, for the reflex. */
+  async observeMacro() {
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1211, height: 908, scale: 320 / 1211 } });
+    const png = Buffer.from(data, "base64");
     return { window: await window(), geometry: "page", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
   },
   async execute(action, _geometry, signal) {
@@ -98,7 +109,27 @@ const manual = { async ask(request, signal) {
     catch { /* Still being written. */ }
   }
 } };
-const brain = values.manual ? manual : new VisionBrain(root);
+const recorded = () => ["google", "openai"].reduce((sum, p) => sum + readLedger(ledgerFile(root, p)).micros, 0) / usd;
+function paid() {
+  const overrides = {};
+  if (values.provider) overrides.COACH_AGENT_PROVIDER = values.provider;
+  if (values.model) overrides[`COACH_AGENT_${String(values.provider).toUpperCase()}_MODEL`] = values.model;
+  if (values["budget-usd"]) {
+    const left = Number(values["budget-usd"]) - recorded();
+    if (!(left > 0.01)) throw Error(`Budget used up: $${recorded().toFixed(4)} is already recorded this month.`);
+    overrides.COACH_AGENT_SESSION_USD = Math.min(left, 0.5).toFixed(6);
+  }
+  if (values.model && !values.provider) throw Error("Give --provider with --model.");
+  const vision = new VisionBrain(root, fetch, 60_000, overrides);
+  console.log("MODEL", vision.description, "recorded spend so far $" + recorded().toFixed(4));
+  // One line per call, for latency and cost reporting. Never includes the request or the key.
+  return { async ask(request, signal) {
+    const answer = await vision.ask(request, signal);
+    console.log("CALL", ++turns, `${answer.ms} ms`, `$${answer.usd.toFixed(5)}`);
+    return answer;
+  } };
+}
+const brain = values.manual ? manual : paid();
 
 const journal = new RunJournal(out);
 const agent = new GameAgent({
@@ -124,4 +155,5 @@ const result = await agent.run();
 clearInterval(watch);
 writeFileSync(path.join(out, "final.png"), await page.screenshot());
 console.log("RESULT", JSON.stringify({ ...result, calls: agent.calls, usd: agent.usd, inputSteps: agent.actions }));
+if (!values.manual) console.log("RECORDED this month $" + recorded().toFixed(4));
 await browser.close();

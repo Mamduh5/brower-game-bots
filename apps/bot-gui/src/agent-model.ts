@@ -30,9 +30,12 @@ export interface AgentSettings {
   monthUsd: number;
 }
 
-/** Read on every use, so a key added to .env.coach works without a restart. */
-export function agentSettings(root: string): AgentSettings & { key: string } {
-  const env = coachEnv(root);
+/**
+ * Read on every use, so a key added to .env.coach works without a restart.
+ * `overrides` replaces individual COACH_ settings for one caller, such as a test run.
+ */
+export function agentSettings(root: string, overrides: NodeJS.Dict<string> = {}): AgentSettings & { key: string } {
+  const env = { ...coachEnv(root), ...overrides };
   const read = (name: string) => (env["COACH_" + name] ?? "").trim();
   const usable = (p: AgentProvider) => /^[!-~]{8,1024}$/.test(read(p.toUpperCase() + "_API_KEY")) && read(p.toUpperCase() + "_ENABLED") !== "false";
   const wanted = read("AGENT_PROVIDER") || "auto";
@@ -141,8 +144,9 @@ export class VisionBrain implements Brain {
   private readonly settings: AgentSettings;
   readonly #key: string;
 
-  constructor(private readonly root: string, private readonly fetcher: typeof fetch = fetch, private readonly timeoutMs = 60_000) {
-    const { key, ...settings } = agentSettings(root);
+  constructor(private readonly root: string, private readonly fetcher: typeof fetch = fetch, private readonly timeoutMs = 60_000,
+    overrides: NodeJS.Dict<string> = {}) {
+    const { key, ...settings } = agentSettings(root, overrides);
     if (settings.problem) throw new BrainError(settings.problem);
     this.settings = settings;
     this.#key = key;

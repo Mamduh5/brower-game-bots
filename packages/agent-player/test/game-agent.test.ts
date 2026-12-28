@@ -193,6 +193,14 @@ describe("instruction-guided game agent", { timeout: 20_000 }, () => {
     expect(journal.some(e => e.type === "skipped")).toBe(true);
   });
 
+  it("hands the model's memo back, so it can use what has scrolled out of view", async () => {
+    const world = new World();
+    const mind = brain((_, call) => call === 1 ? turn({ memo: "Rifle 160 coins" }) : turn({ status: "done" }));
+    await agent(world, mind, emptyKnowledge(), "List the weapons").run();
+    expect(mind.requests[0]!.prompt).not.toContain("memo from earlier");
+    expect(mind.requests[2]!.prompt).toContain("Rifle 160 coins");
+  });
+
   it("runs a model-described reflex locally while waiting, without extra calls", async () => {
     const world = new World();
     world.screen = "play";

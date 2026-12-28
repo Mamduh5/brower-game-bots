@@ -93,6 +93,8 @@ export class GameAgent {
   private reflex: Reflex | undefined;
   private reflexUntil = 0;
   private reflexProblem = "";
+  /** What the model asked to keep from earlier screens of this run. */
+  private memo = "";
   private warnings: string[] = [];
   private newMessages = 0;
   private spoke = false;
@@ -359,6 +361,7 @@ export class GameAgent {
     const talk = this.transcript.slice(-8);
     if (talk.length) lines.push("", "Conversation in this session:", ...talk.map(l => `${l.from === "you" ? "User" : "You"}: ${l.text}`));
     if (this.newMessages) lines.push("", `The last ${this.newMessages} user message(s) are NEW. Apply them now; they override older guidance.`);
+    if (this.memo) lines.push("", "Your memo from earlier in this run:", this.memo);
     if (this.history.length) lines.push("", "Your recent steps:", ...this.history.slice(-8).map(h =>
       `${h.n}. ${h.did}${h.changed === null ? "" : ` | screen changed ${Math.round(h.changed * 100)}%`}${h.verdict ? ` | ${h.verdict}` : ""}`));
     if (changed !== null) lines.push("", `Since the previous screenshot ${Math.round(changed * 100)}% of the view changed.`);
@@ -400,6 +403,8 @@ export class GameAgent {
     this.journal("turn", { turn, ms: result.value!.ms, usd: result.value!.usd });
     this.scene = turn.scene;
     this.plan = turn.plan;
+    // An empty memo does not wipe what was kept; a new one replaces it.
+    if (turn.memo) this.memo = turn.memo;
     this.warnings = [];
     this.judge(turn);
     for (const note of turn.remember) addNote(this.options.knowledge, note, heard ? "user" : "agent");

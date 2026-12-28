@@ -27,8 +27,22 @@ function matches(data: Buffer, i: number, c: Colour) {
   return Math.abs(data[i]! - c[0]) + Math.abs(data[i + 1]! - c[1]) + Math.abs(data[i + 2]! - c[2]) <= tolerance;
 }
 
-/** The most distinctive common colour near a point, or null if the spot is plain background. */
-export function sampleColour(frame: Frame, x: number, y: number): Colour | null {
+/** How much of the watched region (0-1000 coordinates) a colour would match. */
+function coverage(frame: Frame, c: Colour, region: ReflexPlan["region"]) {
+  const x1 = Math.max(0, Math.floor(region.x1 / 1000 * frame.width)), x2 = Math.min(frame.width, Math.ceil(region.x2 / 1000 * frame.width));
+  const y1 = Math.max(0, Math.floor(region.y1 / 1000 * frame.height)), y2 = Math.min(frame.height, Math.ceil(region.y2 / 1000 * frame.height));
+  let hit = 0, all = 0;
+  for (let y = y1; y < y2; y += 2) for (let x = x1; x < x2; x += 2) { all++; if (matches(frame.data, (y * frame.width + x) * 4, c)) hit++; }
+  return all ? hit / all : 0;
+}
+
+/**
+ * The most distinctive common colour near a point, or null if the spot is plain
+ * background. With a region, a colour that fills much of it is background too:
+ * tracking it would report the floor as an object, which happens when the thing
+ * pointed at has already moved away.
+ */
+export function sampleColour(frame: Frame, x: number, y: number, region?: ReflexPlan["region"]): Colour | null {
   const background = new Map<number, number>();
   const bucket = (i: number) => (frame.data[i]! >> 4) << 8 | (frame.data[i + 1]! >> 4) << 4 | frame.data[i + 2]! >> 4;
   for (let i = 0; i < frame.data.length; i += 4 * 7) background.set(bucket(i), (background.get(bucket(i)) ?? 0) + 1);
@@ -47,8 +61,12 @@ export function sampleColour(frame: Frame, x: number, y: number): Colour | null 
       group.score += 30 + Math.max(r, g, b) - Math.min(r, g, b);
       groups.set(key, group);
     }
-  const best = [...groups.values()].sort((a, b) => b.score - a.score)[0];
-  return best && best.n >= 3 ? best.sum.map(v => Math.round(v / best.n)) as Colour : null;
+  for (const group of [...groups.values()].sort((a, b) => b.score - a.score)) {
+    if (group.n < 3) continue;
+    const found = group.sum.map(v => Math.round(v / group.n)) as Colour;
+    if (!region || coverage(frame, found, region) <= 0.1) return found;
+  }
+  return null;
 }
 
 /** Build a plan from the model's description, using the frame the model saw. */
@@ -56,22 +74,22 @@ export function buildReflex(spec: ReflexSpec, frame: Frame): { plan: ReflexPlan 
   if (spec.mode !== "steer" && spec.mode !== "tap") return { plan: null, problem: "" };
   const targets: ReflexPlan["targets"] = [];
   const unusable: string[] = [];
+  const r = spec.region;
+  const region = { x1: Math.min(r.x1, r.x2), y1: Math.min(r.y1, r.y2), x2: Math.max(r.x1, r.x2), y2: Math.max(r.y1, r.y2) };
   for (const t of spec.targets) {
-    const sampled = sampleColour(frame, t.x, t.y);
+    const sampled = sampleColour(frame, t.x, t.y, region);
     if (sampled) targets.push({ colour: sampled, role: t.role, name: t.name });
     else unusable.push(t.name || `${Math.round(t.x)},${Math.round(t.y)}`);
   }
   const problem = unusable.length ? `No distinctive colour at the sample for ${unusable.join(", ")}.` : "";
   if (!targets.length) return { plan: null, problem: problem || "A reflex needs at least one target sample." };
-  const playerColour = sampleColour(frame, spec.player.x, spec.player.y);
+  const playerColour = sampleColour(frame, spec.player.x, spec.player.y, region);
   const keys = { left: gameKey(spec.left_key) ?? "ArrowLeft", right: gameKey(spec.right_key) ?? "ArrowRight", tap: gameKey(spec.key) ?? "Space" };
   const control = spec.mode === "steer" ? (spec.control === "keys" ? "keys" : "pointer") : (spec.control === "click" ? "click" : "key");
   if (control === "keys" && !playerColour) return { plan: null, problem: "Key steering needs a distinctive colour on the player." };
-  const r = spec.region;
   return {
     plan: {
-      description: spec.description, type: spec.mode, targets, playerColour, control, keys,
-      region: { x1: Math.min(r.x1, r.x2), y1: Math.min(r.y1, r.y2), x2: Math.max(r.x1, r.x2), y2: Math.max(r.y1, r.y2) },
+      description: spec.description, type: spec.mode, targets, playerColour, control, keys, region,
       player: { x: spec.player.x, y: spec.player.y }
     },
     problem
