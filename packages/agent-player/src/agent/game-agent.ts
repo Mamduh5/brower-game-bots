@@ -57,7 +57,7 @@ export function samePage(a: string, b: string) {
  */
 export function pageArea(window: DesktopWindow): Area {
   if (!/^(chrome|msedge|firefox|brave|opera|vivaldi)$/i.test(window.processName)) return fullArea;
-  const top = Math.min(0.25, 130 * window.dpi / 96 / window.bounds.height);
+  const top = Math.min(0.25, 145 * window.dpi / 96 / window.bounds.height);
   return { x: 0, y: top, width: 1, height: 1 - top };
 }
 

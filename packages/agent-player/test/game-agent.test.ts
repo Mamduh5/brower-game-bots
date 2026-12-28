@@ -201,7 +201,7 @@ describe("instruction-guided game agent", { timeout: 20_000 }, () => {
     // Page coordinates: the player is at y (362-80)/320 = 880, the hazard near (500, 530).
     const reflex = { mode: "steer", description: "dodge red", region: { x1: 0, y1: 0, x2: 1000, y2: 1000 }, player: { x: 500, y: 880 },
       targets: [{ x: 500, y: 540, role: "avoid", name: "red block" }], control: "pointer", left_key: "", right_key: "", key: "", seconds: 30 };
-    const mind = brain((_, call) => call === 1 ? turn({ reflex, wait_ms: 1500 }) : turn({ assessment: "worked", status: "done" }));
+    const mind = brain((_, call) => call === 1 ? turn({ reflex, wait_ms: 5000 }) : turn({ assessment: "worked", status: "done" }));
     await agent(world, mind, knowledge).run();
     expect(Math.abs(world.player - world.hazard.x)).toBeGreaterThan(0.07);
     expect(world.inputs.length).toBeGreaterThan(0);
@@ -254,7 +254,7 @@ describe("agent input bounds", () => {
     expect(samePage("(3) Bridge Run - Google Chrome", "Bridge Run - 1,250 pts - Microsoft Edge")).toBe(true);
     expect(samePage("หน่วยรบผ่าสะพาน — เกม - Google Chrome", "หน่วยรบผ่าสะพาน — เกม - Google Chrome")).toBe(true);
     expect(samePage("Bridge Run - Google Chrome", "Gmail - Google Chrome")).toBe(false);
-    expect(pageArea({ ...window, dpi: 96, bounds: { ...window.bounds, height: 1000 } })).toMatchObject({ y: 0.13 });
+    expect(pageArea({ ...window, dpi: 96, bounds: { ...window.bounds, height: 1000 } })).toMatchObject({ y: 0.145 });
     expect(pageArea({ ...window, processName: "Godot" })).toEqual({ x: 0, y: 0, width: 1, height: 1 });
   });
 });

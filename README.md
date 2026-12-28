@@ -2,9 +2,9 @@
 
 ## Teach a game through the coach
 
-On the configured Windows machine, open a game that permits automation. Double-click **[Start Game Coach.cmd](Start%20Game%20Coach.cmd)** and keep its console open. In [Game coach](http://127.0.0.1:5178/), choose **Change game**, select the game window and choose **Use this window**. Confirm permission, enter “Learn the controls” and select **Start bot**. For built-in Chrome Dino, enter a score objective directly.
+On the configured Windows machine, open a game that permits automation. Double-click **[Start Game Coach.cmd](Start%20Game%20Coach.cmd)** and keep its console open. In [Game coach](http://127.0.0.1:5178/), choose **Change game**, select the game window and choose **Use this window**. Confirm permission, say what you want in your own words and select **Start bot**. Window games use an AI vision model and need a Google or OpenAI key in `.env.coach`. For built-in Chrome Dino, enter a score objective directly.
 
-Switch back to the coach to pause desktop input, give a correction such as “Hold keys longer” and resume. Press **F8** for an emergency stop during desktop play. For Dino, use **Stop** or F8 on the coach page. Closing the page alone can leave a session running. [Windows instructions and limitations](docs/window-coach.md) cover permission, saved learning, supported English and the planned user-operated Roblox experiment.
+Switch back to the coach to pause desktop input, and send any correction, explanation or question to carry on. Press **F8** for an emergency stop during desktop play. For Dino, use **Stop** or F8 on the coach page. Closing the page alone can leave a session running. [Windows instructions and limitations](docs/window-coach.md) cover keys, spending limits, saved learning, evidence and limitations.
 
 For a fresh checkout use Node 22.13+ and pnpm 10, then `pnpm install --frozen-lockfile`. Dino also needs `pnpm exec playwright install chromium`. The Windows launcher builds the GUI and sets up a missing native helper. For command-line startup use `.\scripts\start-coach.ps1` or `pnpm gui` after `pnpm desktop:setup` on Windows.
 
