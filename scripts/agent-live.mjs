@@ -36,12 +36,14 @@ const { values } = parseArgs({ options: {
   minutes: { type: "string", default: "8" }, manual: { type: "boolean" }, "allow-paid": { type: "boolean" },
   provider: { type: "string" }, model: { type: "string" }, "budget-usd": { type: "string" },
   mode: { type: "string", default: "adaptive" }, wins: { type: "string" },
-  // Learned screens are tied to the size of the page they were learned on.
-  viewport: { type: "string", default: "1536x720" },
+  // The size of the page area on screen, and the browser's zoom within it.
+  viewport: { type: "string", default: "1536x720" }, zoom: { type: "string", default: "1" },
   // A folder for the game's own saved progress. Without it every run starts a new game.
   profile: { type: "string" }
 } });
-const [width, height] = values.viewport.split("x").map(Number);
+const zoom = Number(values.zoom);
+// Zooming in leaves the page fewer pixels to lay itself out in, each drawn larger.
+const [width, height] = values.viewport.split("x").map(v => Math.round(Number(v) / zoom));
 const independent = values.mode === "independent";
 if (!["learn", "adaptive", "independent"].includes(values.mode)) throw Error("--mode is learn, adaptive or independent.");
 if (!values.url || !values.objective || !(independent || values.manual || values["allow-paid"]))
@@ -61,9 +63,9 @@ const knowledgeFile = path.join(out, "knowledge.json");
 const knowledge = existsSync(knowledgeFile) ? JSON.parse(readFileSync(knowledgeFile, "utf8")) : emptyKnowledge();
 
 const browser = values.profile
-  ? await chromium.launchPersistentContext(path.resolve(values.profile), { viewport: { width, height } })
+  ? await chromium.launchPersistentContext(path.resolve(values.profile), { viewport: { width, height }, deviceScaleFactor: zoom })
   : await chromium.launch();
-const page = browser.pages?.()[0] ?? await browser.newPage(values.profile ? {} : { viewport: { width, height } });
+const page = browser.pages?.()[0] ?? await browser.newPage(values.profile ? {} : { viewport: { width, height }, deviceScaleFactor: zoom });
 await page.goto(values.url, { waitUntil: "load" });
 await page.waitForTimeout(3000);
 
@@ -86,7 +88,7 @@ const session = {
   },
   /** Like the helper's small capture, 320 pixels on the long side, for the reflex. */
   async observeMacro() {
-    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 320 / Math.max(width, height) } });
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 320 / Math.max(width, height) / zoom } });
     const png = Buffer.from(data, "base64");
     return { window: await window(), geometry: "page", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
   },

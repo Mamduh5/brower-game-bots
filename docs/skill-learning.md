@@ -63,7 +63,22 @@ Recognising a screen takes about 5 ms (18 ms at most on the frames of run B). A 
 ## Limits
 
 - One game. Nothing here shows the mechanism works on another.
-- Skills are tied to the page size. A resized window, another zoom or display scale means learning again.
+- A layout that rearranges itself, such as a narrow phone-style page, is not recognised from skills learned on a wide one.
 - Screens that animate constantly, 3D views and games without distinct menus are untested.
 - A stage is counted from recognising its result screen. A screen the model mislabels would be counted wrongly.
 - The model chooses what to call each screen and what identifies it, so two teaching runs can learn differently.
+
+## Another window than the one it learned in
+
+An Independent run in the user's own Chrome recognised nothing and stopped on the start menu after 20.9 s. The skills had loaded. Their page area was 47 pixels taller (at the matching scale, 243 against 225), and the old matcher kept positions as fractions of the height and required a screen's two pictures to move together within 5 pixels. One moved by 1 and the other by 13, although both matched (0.92 and 0.98). A second fault turned up while measuring: the quick search skipped positions and could miss an exact match, reporting 0.55 where the true score was 1.00.
+
+Recognition now searches the whole screen, checks only that the pictures sit where a centred or edge-anchored page would put them, and tries other sizes when nothing matches. Cards and buttons are located by their pictures. The saved skills were not relearned or edited.
+
+Checked with no model calls and no network requests to a provider:
+
+- All 392 saved screenshots with a known screen kind, from the user's runs and the test runs, are classified correctly.
+- The failed screenshot is recognised as the main menu, with the press on the start button.
+- Independent stage 1 from the user's saved skills, on the live game in a headless browser, cleared at 1280x647, 1280x600, 1366x641, 1920x970, 80% zoom, 125% zoom and 150% zoom. Two of the seven lost once, retried from the learned defeat screen and then won.
+- An automated test learns in one window and plays in windows of other shapes and zooms.
+
+Not checked: a run with real mouse input in the user's window, and stages 2 to 10 at other sizes. A search across all sizes takes 2 to 4 s on this machine; it happens at the start or when a screen is unknown.

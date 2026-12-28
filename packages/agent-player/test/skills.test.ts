@@ -40,13 +40,22 @@ class StageGame implements DesktopSession {
   /** A button that has stopped doing anything. */
   broken = false;
 
-  async listWindows() { return [window]; }
+  /**
+   * The page keeps its parts at a fixed pixel size, centred and measured from the
+   * top, like a web page: the window's shape moves them and zoom resizes them.
+   */
+  constructor(readonly width = W, readonly height = H, readonly zoom = 1) {}
+  get window(): DesktopWindow { return { ...window, bounds: { x: 0, y: 0, width: this.width, height: this.height } }; }
+  private across(x: number) { return this.width / 2 + (x * 0.4 - W / 2) * this.zoom; }
+  private down(y: number) { return 80 + y * 0.32 * this.zoom; }
+
+  async listWindows() { return [this.window]; }
   async bind() {}
   async focus() {}
   async resume() { this.armed = true; }
   async pause() { this.armed = false; }
   async health() { return { armed: this.armed, reason: null, heldKeys: [], heldButtons: [] }; }
-  async contentArea() { return content; }
+  async contentArea() { return { x: 0, y: 80 / this.height, width: 1, height: 1 - 80 / this.height }; }
   async releaseAll() {}
   async close() {}
 
@@ -61,6 +70,7 @@ class StageGame implements DesktopSession {
 
   async observe(): Promise<DesktopObservation> {
     this.advance();
+    const W = this.width, H = this.height;
     const image = new PNG({ width: W, height: H });
     const paint = (x: number, y: number, c: number) => {
       if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -70,9 +80,10 @@ class StageGame implements DesktopSession {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) paint(x, y, y < 80 ? 200 : 30);
     // Something that looks like lettering: the same words always draw the same blocks.
     const words = (rect: Rect, text: string) => {
-      const [x1, y1, x2, y2] = rect.map((v, i) => i % 2 ? Math.round(80 + v * 0.32) : Math.round(v * 0.4));
+      const [x1, y1, x2, y2] = rect.map((v, i) => Math.round(i % 2 ? this.down(v) : this.across(v)));
+      const block = 6 * this.zoom;
       for (let y = y1!; y < y2!; y++) for (let x = x1!; x < x2!; x++)
-        paint(x, y, createHash("md5").update(`${text}:${Math.floor((x - x1!) / 6)}:${Math.floor((y - y1!) / 6)}`).digest()[0]! > 127 ? 230 : 60);
+        paint(x, y, createHash("md5").update(`${text}:${Math.floor((x - x1!) / block)}:${Math.floor((y - y1!) / block)}`).digest()[0]! > 127 ? 230 : 60);
     };
     if (this.screen === "menu") { words(menuHeading, "title"); words(startButton, "start"); }
     if (this.screen === "play") {
@@ -83,14 +94,14 @@ class StageGame implements DesktopSession {
     if (this.screen === "win") { words(winHeading, "stage clear"); words(nextButton, "next"); }
     if (this.screen === "loss") { words(lossHeading, "defeated"); words(retryButton, "retry"); }
     const png = PNG.sync.write(image);
-    return { window, geometry: "g", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
+    return { window: this.window, geometry: "g", png, capturedAt: new Date().toISOString(), sha256: createHash("sha256").update(png).digest("hex") };
   }
 
   async execute(action: DesktopAction) {
     if (!this.armed) throw Error("Input is not armed");
     this.inputs.push(action);
     if (action.kind !== "click" || this.broken) return;
-    const x = action.point.x * 1000, y = (action.point.y * H - 80) / 0.32;
+    const x = ((action.point.x * this.width - this.width / 2) / this.zoom + W / 2) / 0.4, y = (action.point.y * this.height - 80) / this.zoom / 0.32;
     const hit = ([x1, y1, x2, y2]: Rect) => x >= x1 && x <= x2 && y >= y1 && y <= y2;
     const begin = () => { this.screen = "play"; this.ticks = 0; };
     if (this.screen === "menu" && hit(startButton)) begin();
@@ -133,7 +144,7 @@ function teacher(game: StageGame, goal = 2) {
 const forbidden: Brain = { ask: async () => { throw Error("No model call is allowed here"); } };
 
 function play(game: StageGame, brain: Brain, knowledge: Knowledge, mode: AgentMode, journal: Record<string, unknown>[] = [], wins?: number) {
-  return new GameAgent({ session: game, window, objective: "Clear two stages", knowledge, brain, mode, patienceMs: 0,
+  return new GameAgent({ session: game, window: game.window, objective: "Clear two stages", knowledge, brain, mode, patienceMs: 0,
     save: () => {}, journal: { record: e => { journal.push(e); } }, ...(wins ? { wins } : {}) });
 }
 
@@ -165,6 +176,22 @@ describe("acquiring skills and playing without the model", { timeout: 60_000 }, 
     expect(saved.skills.find(k => k.kind === "menu")!.status).toBe("unverified");
     expect(saved.skills.find(k => k.kind === "play")!.plays[0]!.wins).toBeGreaterThan(0);
   });
+
+  it("uses what it learned in a window of another shape or zoom", async () => {
+    const knowledge = emptyKnowledge(), first = new StageGame(), model = teacher(first);
+    expect((await play(first, model, knowledge, "learn").run()).outcome).toBe("complete");
+
+    // Taller, wider, zoomed in, and zoomed out; nothing is learned again.
+    for (const [width, height, zoom] of [[400, 470, 1], [520, 400, 1], [520, 500, 1.25], [400, 400, 0.85]] as const) {
+      const game = new StageGame(width, height, zoom), saved = emptyKnowledge();
+      Object.assign(saved, JSON.parse(JSON.stringify(knowledge)));
+      const alone = play(game, forbidden, saved, "independent");
+      expect(await alone.run(), `${width}x${height} at ${zoom}`).toMatchObject({ outcome: "complete" });
+      expect(alone.calls).toBe(0);
+      expect(game.chosen, `${width}x${height} at ${zoom}`).toEqual(["Damage", "Damage"]);
+      expect(saved.skills.length).toBe(knowledge.skills.length);
+    }
+  }, 240_000);
 
   it("asks the model only for what it has not seen, and less the next time", async () => {
     const knowledge = emptyKnowledge(), first = new StageGame(), model = teacher(first, 1);

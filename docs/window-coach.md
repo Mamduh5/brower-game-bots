@@ -49,7 +49,7 @@ While the model plays, it also describes each screen: what kind it is (menu, liv
 - A skill is **unverified** until two uses had the intended effect (**validated**). After repeated failures it is **failed** and no longer run; the model is asked again in Learn and Adaptive.
 - Ways of playing are scored by the stages they actually won and lost.
 
-Skills are tied to the size of the game's page on screen. After resizing the window or changing zoom or display scale, expect the bot to learn the screens again.
+Skills carry over to a window of another size or shape and to another browser zoom or display scale. The bot searches for what it learned anywhere on the screen, and when it does not find it at the usual size it tries sizes from about 58% to 173%. That first search takes a few seconds. A window small enough to make the page rearrange itself (a phone-style layout) still looks like a new screen.
 
 ## While it plays
 
@@ -76,7 +76,7 @@ Each run writes `artifacts/agent/<run>/` with the screenshots the model saw, its
 node scripts/agent-live.mjs --url "<game url>" --objective "<what you want>" --allow-paid
 ```
 
-`--allow-paid` uses your keys. Add `--provider` and `--model` to compare models, and `--budget-usd` to cap this month's recorded spending across both providers. `--mode independent` needs no key and refuses any network request from the script. `--wins` sets the stages to clear, `--viewport` the page size, and runs that share one `--out` folder share what was learned. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
+`--allow-paid` uses your keys. Add `--provider` and `--model` to compare models, and `--budget-usd` to cap this month's recorded spending across both providers. `--mode independent` needs no key and refuses any network request from the script. `--wins` sets the stages to clear, `--viewport` the page size, `--zoom` the browser zoom, and runs that share one `--out` folder share what was learned. `--manual` instead waits for you to write each decision to a file, which tests the loop but not the model.
 
 ## Limits
 

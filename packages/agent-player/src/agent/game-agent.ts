@@ -4,9 +4,9 @@ import { changedFraction, decodeFrame, encodeFrame, fullArea, resemblance, signa
 import { addMessage, addNote, goalFor, setGoal, stillThere, type Knowledge } from "./knowledge.js";
 import { playInstructions } from "./prompt.js";
 import { compileAction, describeAction, Turn, turnSchema, type AgentMode, type ModelAction } from "./protocol.js";
-import { findPatch, gray, type Gray } from "./recognize.js";
-import { buildReflex, Reflex } from "./reflex.js";
-import { addPolicy, bestPolicy, choose, learnScreen, recognize, scoreSkill, type Policy, type Seen, type Skill } from "./skills.js";
+import { matchWidth, View, type Gray } from "./recognize.js";
+import { buildReflex, Reflex, type ReflexPlan } from "./reflex.js";
+import { addPolicy, bestPolicy, choose, closest, learnScreen, placeOf, recognize, scoreSkill, searchSizes, type Hit, type Policy, type Seen, type Skill } from "./skills.js";
 
 export interface BrainRequest {
   name: "turn" | "reply";
@@ -69,6 +69,13 @@ export function pageArea(window: DesktopWindow): Area {
   return { x: 0, y: top, width: 1, height: 1 - top };
 }
 
+/** A reflex set up on a window of another size: the game stays centred and its parts keep their pixel size. */
+function fitted(plan: ReflexPlan, factor: number): ReflexPlan {
+  if (Math.abs(factor - 1) < 0.01) return plan;
+  const x = (value: number) => Math.max(0, Math.min(1000, 500 + (value - 500) * factor));
+  return { ...plan, region: { ...plan.region, x1: x(plan.region.x1), x2: x(plan.region.x2) }, player: { ...plan.player, x: x(plan.player.x) } };
+}
+
 const clip = (text: string, max = 500) =>text.length > max ? text.slice(0, max - 1) + "…" : text;
 
 /**
@@ -121,6 +128,9 @@ export class GameAgent {
   private steered = 0;
   private lastPlay: Frame | undefined;
   private unchangedSince: number | undefined;
+  /** Sizes of the game, relative to when it was learned, that matched lately. */
+  private sizes: number[] = [1];
+  private searched = 0;
   /** Recent screens with their kinds, to check that new anchors tell them apart. */
   private readonly seen: Seen[] = [];
   private reflex: Reflex | undefined;
@@ -285,6 +295,8 @@ export class GameAgent {
     this.previous = undefined;
     this.pressed = undefined;
     this.unknownSince = this.unchangedSince = undefined;
+    // The window may have been resized while paused.
+    this.searched = 0;
   }
 
   private async fault(error: unknown) {
@@ -361,21 +373,21 @@ export class GameAgent {
     const changed = this.previous ? changedFraction(this.previous, look.view) : null;
     const last = this.history.at(-1);
     if (last && last.changed === null) last.changed = changed;
-    const image = gray(look.view);
+    const view = new View(look.view);
     if (this.mode === "independent" && this.newMessages) this.answerWithoutModel();
     // New wording is read once, so goals and wishes in it are understood.
     if (this.mode === "adaptive" && goalFor(this.options.knowledge, this.options.objective) === undefined)
       this.need ??= "reading a new objective";
     if (this.doneOnce) this.need ??= "confirming the objective is done";
     if (this.study) this.need ??= "working out repeated defeats";
-    if (this.mode !== "learn" && !this.newMessages && !this.need && await this.local(look, image)) return;
+    if (this.mode !== "learn" && !this.newMessages && !this.need && await this.local(look, view)) return;
     if (this.stopped || this.phase !== "playing") return;
     const why = this.newMessages ? "a message from the user" : this.need ?? "learning this game";
     if (this.study) this.study--;
     this.need = undefined;
     if (this.mode === "independent") {
       // No silent fallback: say what is missing and stop.
-      this.journal("limit", { why }, this.frame);
+      this.journal("limit", { why, picture: `${look.view.width}x${look.view.height}`, closest: closest(this.options.knowledge, view.at(this.sizes[0]!)) }, this.frame);
       this.finish("assistance", `I cannot continue on my own: ${why}. Use Adaptive or Learn mode so I can learn this.`);
       return;
     }
@@ -388,7 +400,7 @@ export class GameAgent {
       await this.pause(question);
       return;
     }
-    await this.think(look, changed, image, why);
+    await this.think(look, changed, view, why);
   }
 
   private answerWithoutModel() {
@@ -405,9 +417,29 @@ export class GameAgent {
     await this.whileWaiting(() => Date.now() >= until);
   }
 
+  /**
+   * Which learned screen this is. The size that matched last is tried first;
+   * others are searched at the start and again while a screen stays unknown.
+   */
+  private async find(view: View): Promise<Hit | null> {
+    const first = !this.searched;
+    let hit = recognize(this.options.knowledge, view, this.sizes);
+    // A weak first match may be a poor size; an unknown screen may be a new one.
+    if (hit ? first && hit.score < 0.9 : first || Date.now() - this.searched > 4000) {
+      this.searched = Date.now();
+      const other = await searchSizes(this.options.knowledge, view);
+      if (other && (!hit || other.score > hit.score + 0.02)) hit = other;
+    }
+    if (!hit) return null;
+    this.searched ||= Date.now();
+    if (Math.abs(hit.scale - this.sizes[0]!) > 0.005) this.journal("size", { scale: Number(hit.scale.toFixed(3)), skill: hit.skill.name });
+    this.sizes = [hit.scale, ...this.sizes.filter(s => Math.abs(s - hit!.scale) > 0.005)].slice(0, 3);
+    return hit;
+  }
+
   /** Act from learned skills. False when the model is needed, with the reason in `need`. */
-  private async local(look: Look, image: Gray): Promise<boolean> {
-    const hit = recognize(this.options.knowledge, image);
+  private async local(look: Look, view: View): Promise<boolean> {
+    const hit = await this.find(view);
     if (!hit) {
       // The screen gave way to something else, so the last press did its job.
       if (this.pressed) { scoreSkill(this.pressed.skill, true); this.pressed = undefined; this.options.save(); }
@@ -462,12 +494,12 @@ export class GameAgent {
       }
     }
 
-    if (skill.kind === "play") return this.play(look, skill);
+    if (skill.kind === "play") return this.play(look, hit);
     // A choice in the middle of a stage does not end the way of playing it.
     if (skill.kind !== "choice") this.playing = undefined;
     this.reflex = undefined;
     if (skill.kind === "choice") {
-      const picks = choose(this.options.knowledge, hit, image);
+      const picks = choose(this.options.knowledge, hit);
       if (!picks.length) return this.cannot(`I do not know where the choices are on "${skill.name}"`);
       const liked = Math.max(0, ...picks.filter(p => p.known).map(p => p.value));
       if (this.mode === "adaptive" && picks.some(p => !p.known) && liked < 6) return this.cannot("these are choices I have not seen before");
@@ -476,9 +508,9 @@ export class GameAgent {
       return true;
     }
     if (!skill.advance) return this.cannot(`I know the "${skill.name}" screen but not what to press`);
-    const button = findPatch(image, skill.advance, 16, 24, hit);
-    if (button.score < 0.75) return this.cannot(`the button on "${skill.name}" is not where I learned it`);
-    await this.press(look, skill, skill.advance.x + button.dx / image.width * 1000, skill.advance.y + button.dy / image.height * 1000, `continue from ${skill.name}`);
+    const button = placeOf(hit, skill.advance, 0.75);
+    if (!button) return this.cannot(`I cannot find the button I learned on "${skill.name}"`);
+    await this.press(look, skill, button.x, button.y, `continue from ${skill.name}`);
     return true;
   }
 
@@ -499,7 +531,8 @@ export class GameAgent {
   }
 
   /** Live play: run the best known way of playing and look again shortly. */
-  private async play(look: Look, skill: Skill) {
+  private async play(look: Look, hit: Hit) {
+    const { skill } = hit;
     // Live play moves. A still picture that looks like it is something else.
     if (this.lastPlay && changedFraction(this.lastPlay, look.view) < 0.003) {
       this.unchangedSince ??= Date.now();
@@ -519,7 +552,7 @@ export class GameAgent {
       this.journal("play", { skill: skill.name, how: policy.reflex?.description ?? "leave the controls alone" }, this.frame);
     }
     const plan = this.playing!.policy.reflex;
-    if (plan) { this.reflex ??= new Reflex(plan); this.reflexUntil = Date.now() + 2500; }
+    if (plan) { this.reflex ??= new Reflex(fitted(plan, (skill.size?.width ?? matchWidth) / hit.image.width)); this.reflexUntil = Date.now() + 2500; }
     this.activity = `Playing on my own: ${this.reflex?.plan.description ?? "leaving the controls alone"}.`;
     this.previous = look.view;
     await this.rest(1200);
@@ -581,7 +614,7 @@ export class GameAgent {
     return lines.join("\n");
   }
 
-  private async think(look: Look, changed: number | null, image: Gray, why: string) {
+  private async think(look: Look, changed: number | null, view: View, why: string) {
     if (this.mode === "independent") throw new Error("Independent mode never calls the model");
     const images: BrainRequest["images"] = [];
     if (this.previous) {
@@ -620,7 +653,8 @@ export class GameAgent {
     if (turn.memo) this.memo = turn.memo;
     this.warnings = [];
     this.judge(turn);
-    const skill = this.learn(turn, image);
+    // New pictures are kept at the same scale as the ones already known.
+    const skill = this.learn(turn, view.at(this.sizes[0]!));
     setGoal(this.options.knowledge, this.options.objective, turn.goal_wins);
     for (const rated of turn.choices)
       for (const card of this.options.knowledge.cards) if (card.label.toLowerCase() === rated.label.toLowerCase()) card.value = rated.value;

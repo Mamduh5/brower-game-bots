@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { screenKinds, type ScreenKind } from "./protocol.js";
-import { cutPatch, findPatch, Patch, type Gray, type Rect } from "./recognize.js";
+import { cutPatch, locate, matchWidth, Patch, type Gray, type Rect, type View } from "./recognize.js";
 import { ReflexPlan } from "./reflex.js";
 
 /**
@@ -20,6 +20,8 @@ export const Skill = z.object({
   advance: Patch.nullable(),
   /** Where the choices are on a choice screen. */
   slots: z.array(rect).max(6),
+  /** Size of the picture this was learned on. Older records did not keep it. */
+  size: z.object({ width: z.number(), height: z.number() }).optional(),
   plays: z.array(Policy).max(6),
   uses: z.number(), ok: z.number(), fail: z.number(),
   status: z.enum(["unverified", "validated", "failed"]),
@@ -41,53 +43,128 @@ export interface ScreenReport {
 export interface Library { skills: Skill[]; cards: Card[] }
 export interface Seen { kind: ScreenKind; image: Gray }
 
-const enough = 0.82, cardEnough = 0.85;
+export const enough = 0.82;
+const cardEnough = 0.85;
 const overlay: ScreenKind[] = ["choice", "win", "loss"];
 const priority: Record<ScreenKind, number> = { choice: 5, win: 4, loss: 4, menu: 3, play: 1, other: 0 };
 
-export interface Hit { skill: Skill; score: number; dx: number; dy: number }
+/** `spots` are where the anchors were found, in pixels of `image`. */
+export interface Hit { skill: Skill; score: number; scale: number; image: Gray; spots: { x: number; y: number }[] }
 
-/** All anchors must be found, and have moved together. */
-export function matchSkill(skill: Skill, image: Gray): Hit | null {
-  let dx = 0, dy = 0, score = 1;
+/**
+ * All anchors must be found, and be where a page would put them: something fixed
+ * to the left edge, the centre or the right edge stays there when the window
+ * changes width, and what was above stays above.
+ */
+export function matchSkill(skill: Skill, image: Gray, scale = 1): Hit | null {
+  const width = skill.size?.width ?? matchWidth, extra = image.width - width, spots: { x: number; y: number }[] = [];
+  let score = 1;
   for (const [i, anchor] of skill.anchors.entries()) {
-    const found = i ? findPatch(image, anchor, 5, 5, { dx, dy }) : findPatch(image, anchor);
+    const found = locate(image, anchor);
     if (found.score < enough) return null;
-    if (!i) ({ dx, dy } = found);
+    const moved = found.x - anchor.x / 1000 * width;
+    if (Math.min(Math.abs(moved), Math.abs(moved - extra / 2), Math.abs(moved - extra)) > 24) return null;
+    if (i) {
+      const first = skill.anchors[0]!, learned = anchor.y - first.y;
+      if (Math.abs(learned) > 80 && Math.sign(found.y - spots[0]!.y) !== Math.sign(learned)) return null;
+    }
+    spots.push({ x: found.x, y: found.y });
     score = Math.min(score, found.score);
   }
-  return { skill, score, dx, dy };
+  return { skill, score, scale, image, spots };
 }
 
-/** The skill for this screen. A dialog drawn over the game wins over the game behind it. */
-export function recognize(library: Library, image: Gray): Hit | null {
+const better = (a: Hit, b: Hit | null) => !b || priority[a.skill.kind] > priority[b.skill.kind] ||
+  (priority[a.skill.kind] === priority[b.skill.kind] && a.score > b.score);
+
+/** The skill for this screen at one size. A dialog drawn over the game wins over the game behind it. */
+function recognizeAt(library: Library, view: View, scale: number): Hit | null {
+  const image = view.at(scale);
   let best: Hit | null = null;
   for (const skill of library.skills) {
-    if (skill.status === "failed") continue;
-    if (best && priority[skill.kind] < priority[best.skill.kind]) continue;
-    const hit = matchSkill(skill, image);
-    if (!hit) continue;
-    if (!best || priority[skill.kind] > priority[best.skill.kind] || hit.score > best.score) best = hit;
+    if (skill.status === "failed" || (best && priority[skill.kind] < priority[best.skill.kind])) continue;
+    const hit = matchSkill(skill, image, scale);
+    if (hit && better(hit, best)) best = hit;
   }
   return best;
 }
 
+/** Sizes to try when a screen is not found at a usual one, nearest first. */
+const sizes = Array.from({ length: 14 }, (_, k) => k + 1).flatMap(k => [1.04 ** k, 1.04 ** -k]);
+
+/** The skill for this screen at one of the sizes that worked recently. */
+export function recognize(library: Library, view: View, usual: readonly number[] = [1]): Hit | null {
+  if (!library.skills.length) return null;
+  for (const scale of usual) {
+    const hit = recognizeAt(library, view, scale);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * Look for a learned screen at other sizes, then fine-tune the best one. It
+ * pauses between sizes so that stopping the bot is not held up.
+ */
+export async function searchSizes(library: Library, view: View): Promise<Hit | null> {
+  if (!library.skills.length) return null;
+  let best: Hit | null = null;
+  for (const scale of sizes) {
+    const hit = recognizeAt(library, view, scale);
+    if (hit && better(hit, best)) best = hit;
+    if (best && best.score >= 0.92) break;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  if (!best) return null;
+  // The exact size lies between two of the steps.
+  let tuned = best;
+  for (const factor of [0.98, 1.02, 0.99, 1.01]) {
+    const other = matchSkill(best.skill, view.at(best.scale * factor), best.scale * factor);
+    if (other && other.score > tuned.score) tuned = other;
+  }
+  return tuned;
+}
+
+/** How near each skill came, for working out why a screen was not recognised. */
+export const closest = (library: Library, image: Gray) => library.skills.filter(s => s.status !== "failed")
+  .map(s => `${s.name}: ${s.anchors.map(a => locate(image, a).score.toFixed(2)).join("/")}`);
+
+/** Where a patch is on the screen a skill was recognised on, in 0-1000 of the view. */
+export function placeOf(hit: Hit, patch: Patch, least = 0.8) {
+  const found = locate(hit.image, patch);
+  return found.score < least ? null : { x: found.x / hit.image.width * 1000, y: found.y / hit.image.height * 1000 };
+}
+
 export interface Pick { x: number; y: number; label: string; value: number; known: boolean }
-/** Value every choice on screen from what was learned about it; unknown ones are middling. */
-export function choose(library: Library, hit: Hit, image: Gray): Pick[] {
-  return hit.skill.slots.map(slot => {
-    const x = (slot.x1 + slot.x2) / 2 + hit.dx / image.width * 1000, y = (slot.y1 + slot.y2) / 2 + hit.dy / image.height * 1000;
-    let best: { card: Card; score: number; x: number; y: number } | undefined;
-    for (const card of library.cards) {
-      // Search for the card inside this slot, wherever in the list it was first seen.
-      const moved = { ...card.patch, x, y };
-      const found = findPatch(image, moved, 8, 14);
-      if (found.score >= cardEnough && (!best || found.score > best.score))
-        best = { card, score: found.score, x: x + found.dx / image.width * 1000, y: y + found.dy / image.height * 1000 };
-    }
-    return best ? { x: best.x, y: best.y, label: best.card.label, value: best.card.value, known: true }
-      : { x, y, label: "", value: 5, known: false };
-  });
+/**
+ * Value every choice on screen from what was learned about it; unknown ones are
+ * middling. Known cards are searched for below the heading, wherever they are.
+ */
+export function choose(library: Library, hit: Hit): Pick[] {
+  const { image, skill } = hit, heading = hit.spots[0]!;
+  const found: (Pick & { score: number; px: number; py: number })[] = [];
+  for (const card of library.cards) {
+    const below = { x: heading.x, y: (heading.y + image.height) / 2, rx: 140 + card.patch.w / 2, ry: (image.height - heading.y) / 2 };
+    const match = locate(image, card.patch, below);
+    if (match.score < cardEnough || match.y <= heading.y) continue;
+    const pick = { x: match.x / image.width * 1000, y: match.y / image.height * 1000, px: match.x, py: match.y,
+      label: card.label, value: card.value, known: true, score: match.score };
+    // Two learned cards matching one place: the closer picture is the card.
+    const clash = found.findIndex(other => Math.abs(other.px - pick.px) < 40 && Math.abs(other.py - pick.py) < 10);
+    if (clash < 0) found.push(pick);
+    else if (found[clash]!.score < pick.score) found[clash] = pick;
+  }
+  const picks: Pick[] = found.sort((a, b) => a.py - b.py || a.px - b.px).map(({ x, y, label, value, known }) => ({ x, y, label, value, known }));
+  // The rest of the places, measured from the heading, are choices not met before.
+  const anchor = skill.anchors[0]!, width = skill.size?.width ?? matchWidth, height = skill.size?.height ?? image.height;
+  for (const slot of skill.slots) {
+    if (picks.length >= skill.slots.length) break;
+    const x = heading.x + ((slot.x1 + slot.x2) / 2 - anchor.x) / 1000 * width;
+    const y = heading.y + ((slot.y1 + slot.y2) / 2 - anchor.y) / 1000 * height;
+    if (!found.some(card => Math.abs(card.px - x) < 40 && Math.abs(card.py - y) < 16))
+      picks.push({ x: x / image.width * 1000, y: y / image.height * 1000, label: "", value: 5, known: false });
+  }
+  return picks;
 }
 
 export interface Learned { skill: Skill | null; problem: string }
@@ -102,12 +179,13 @@ export function learnScreen(library: Library, report: ScreenReport, image: Gray,
   clicked?: { x: number; y: number }, now = new Date()): Learned {
   const { kind } = report, name = report.name.trim().slice(0, 60);
   if (kind === "other" || !name) return { skill: null, problem: "" };
+  const scale = image.width / matchWidth;
 
   if (kind === "choice") for (const option of report.options) {
     const patch = cutPatch(image, option);
     if (!patch || !option.label) continue;
-    const known = library.cards.find(c => Math.abs(c.patch.w - patch.w) <= 6 &&
-      findPatch(image, { ...c.patch, x: patch.x, y: patch.y }, 4, 4).score >= cardEnough);
+    const near = { x: patch.x / 1000 * image.width, y: patch.y / 1000 * image.height, rx: 4, ry: 4 };
+    const known = library.cards.find(c => Math.abs(c.patch.w - patch.w) <= 6 && locate(image, c.patch, { ...near, rx: near.rx + 3, ry: near.ry + 3 }).score >= cardEnough);
     if (known) { known.value = option.value; known.label = option.label; known.seen++; }
     else library.cards.push({ patch, label: option.label, value: option.value, seen: 1 });
   }
@@ -119,16 +197,20 @@ export function learnScreen(library: Library, report: ScreenReport, image: Gray,
 
   // A skill of another kind that also "recognises" this screen would act wrongly here.
   for (const other of library.skills) {
-    if (other.kind === kind || other.status === "failed" || (other.kind === "play" && overlay.includes(kind)) || !matchSkill(other, image)) continue;
-    const telling = other.anchors.filter(a => findPatch(image, a).score < enough);
+    if (other.kind === kind || other.status === "failed" || (other.kind === "play" && overlay.includes(kind)) || !matchSkill(other, image, scale)) continue;
+    const telling = other.anchors.filter(a => locate(image, a).score < enough);
     if (telling.length) other.anchors = telling;
     else if (other.status !== "validated") other.status = "failed";
   }
 
-  const current = library.skills.find(s => s.kind === kind && s.status !== "failed" && matchSkill(s, image));
+  const current = library.skills.find(s => s.kind === kind && s.status !== "failed" && matchSkill(s, image, scale));
   if (current) {
     if (advance && (!current.ok || current.fail)) current.advance = advance;
-    if (slots.length >= current.slots.length && slots.length) current.slots = slots;
+    // Slots are measured on the picture the anchors came from.
+    if (slots.length >= current.slots.length && slots.length && (current.size?.width ?? image.width) === image.width) {
+      current.slots = slots;
+      current.size = { width: image.width, height: image.height };
+    }
     return { skill: current, problem: "" };
   }
 
@@ -136,7 +218,7 @@ export function learnScreen(library: Library, report: ScreenReport, image: Gray,
     const patch = cutPatch(image, a);
     if (!patch) return [];
     const elsewhere = others.some(o => o.kind !== kind && o.kind !== "other" && !(kind === "play" && overlay.includes(o.kind)) &&
-      findPatch(o.image, patch, 6, 12).score >= enough);
+      locate(o.image, patch).score >= enough);
     return elsewhere ? [] : [patch];
   }).slice(0, 3);
   // The button itself is a fair way to recognise a screen when nothing else was usable.
@@ -147,8 +229,8 @@ export function learnScreen(library: Library, report: ScreenReport, image: Gray,
   if (kind === "choice" && !slots.length) return { skill: null, problem: "" };
 
   const skill: Skill = {
-    id: "skill-" + now.getTime().toString(36) + "-" + library.skills.length, name, kind, anchors: distinct, advance, slots, plays: [],
-    uses: 0, ok: 0, fail: 0, status: "unverified", learnedAt: now.toISOString()
+    id: "skill-" + now.getTime().toString(36) + "-" + library.skills.length, name, kind, anchors: distinct, advance, slots,
+    size: { width: image.width, height: image.height }, plays: [], uses: 0, ok: 0, fail: 0, status: "unverified", learnedAt: now.toISOString()
   };
   // Keep a few looks of the same screen; drop failed ones first, then the least proven.
   const same = library.skills.filter(s => s.name === name && s.kind === kind)
