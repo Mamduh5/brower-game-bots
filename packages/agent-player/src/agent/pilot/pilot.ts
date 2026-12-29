@@ -3,6 +3,7 @@ import type { Area, Frame } from "../frames.js";
 import { toWindow } from "../protocol.js";
 import { Response, type Answer } from "./motion.js";
 import { learnKind, type PilotProfile } from "./profile.js";
+import { alike } from "./vision.js";
 import { Overlay, segment } from "./vision.js";
 import { World, type Steering } from "./world.js";
 
@@ -29,6 +30,8 @@ export interface PilotReport {
   moving: number;
   /** Things that vanished while touching the player. */
   eaten: number;
+  /** Things reached or chased that turned out to be nothing, and share of looks with something aimed at. */
+  refused: number; aiming: number;
   foodSeen: number; threatsSeen: number;
   /** Whether the character was ever seen to answer what was pressed. */
   response: Answer;
@@ -38,7 +41,7 @@ export interface PilotReport {
 /** What the pilot believes right now. Positions are fractions of the game picture. */
 export interface PilotView {
   player: { x: number; y: number; r: number; seen: boolean };
-  things: { x: number; y: number; r: number; role: string; name: string; taught: boolean; target: boolean }[];
+  things: { x: number; y: number; r: number; role: string; name: string; taught: boolean; target: boolean; aim: boolean }[];
   move: { x: number; y: number };
   intent: string;
   keys: string[];
@@ -88,6 +91,8 @@ export class Pilot {
   decision: Steering | undefined;
   readonly response = new Response();
   private selfFrames = 0;
+  private aimFrames = 0;
+  private aim: number | undefined;
   private recoveries = 0;
   private recoveredAt = 0;
   /** How the game was being operated before trying other ways. */
@@ -99,6 +104,10 @@ export class Pilot {
 
   constructor(private readonly options: PilotOptions) {
     this.world = new World(options.profile);
+    // Something already judged by its size means this is a game where size decides. Not so where one
+    // shoots: there a small thing coming closer is a shot or an enemy, never a meal.
+    if (!options.profile.aim && options.profile.kinds.some(k => k.role === "by_size")) options.profile.sizeRule = true;
+    if (options.profile.aim) options.profile.sizeRule = false;
   }
 
   /**
@@ -237,8 +246,13 @@ export class Pilot {
         if (!this.held.size) this.pressedAt = Date.now();
         await perform({ kind: "key-down", key }, geometry); this.held.add(key);
       }
-      const threat = decision.nearestThreat;
-      if (profile.aim && threat) await point(threat.blob.x / frame.width * 1000, threat.blob.y / frame.height * 1000);
+      const target = profile.aim ? this.world.aimAt(frame.width) : undefined;
+      this.aim = target?.id;
+      if (target) {
+        this.aimFrames++;
+        // Led a little, by about the time it takes a picture to become a pointer movement.
+        await point((target.blob.x + target.vx * 0.1) / frame.width * 1000, (target.blob.y + target.vy * 0.1) / frame.height * 1000);
+      }
     }
     for (const ability of profile.abilities) {
       const due = Date.now() - (this.used.get(ability.key) ?? 0) > 2500;
@@ -282,7 +296,7 @@ export class Pilot {
       // What matters first; scenery only fills what is left.
       .sort((a, b) => Number(a.role === "ignore") - Number(b.role === "ignore") || a.t.gap - b.t.gap).slice(0, 40)
       .map(({ t, role }) => ({ x: x(t.blob.x), y: y(t.blob.y), r: x(Math.sqrt(t.blob.area / Math.PI)), role,
-        name: t.kind?.name ?? "", taught: !!t.kind, target: decision.target?.id === t.id }));
+        name: t.kind?.name ?? "", taught: !!t.kind, target: decision.target?.id === t.id, aim: this.aim === t.id }));
     const name = (track: typeof decision.target) => track?.kind?.name;
     const intent = this.response.state === "none" || this.deaf ? "the character is not answering what I press"
       : !this.world.player.seen && this.response.state !== "confirmed" ? "cannot find my character"
@@ -306,18 +320,19 @@ export class Pilot {
       frames: this.frames, seconds: Math.round(this.activeMs / 100) / 10, fps: this.activeMs ? Math.round(this.frames / this.activeMs * 10_000) / 10 : 0,
       capture: percentiles(this.times.capture), think: percentiles(this.times.think), input: percentiles(this.times.input), reaction: percentiles(this.times.reaction),
       moving: this.activeMs ? Math.round(this.movingMs / this.activeMs * 100) / 100 : 0,
-      eaten, foodSeen: this.food.size, threatsSeen: this.threats.size,
+      eaten, refused: this.world.refusals, aiming: this.frames ? Math.round(this.aimFrames / this.frames * 100) / 100 : 0, foodSeen: this.food.size, threatsSeen: this.threats.size,
       response: this.response.ever ? "confirmed" : this.deaf ? "none" : this.response.state,
       selfSeen: this.frames ? Math.round(this.selfFrames / this.frames * 100) / 100 : 0
     };
   }
 
   /**
-   * The attempt ended in defeat: note what was closest just before, and treat
-   * it with more care from now on. This is learning without the model.
+   * The attempt ended in defeat: note what was closest just before. A known
+   * thing gets a mark against it; an unknown one is only a suspect until it is
+   * there at a second defeat. This is learning without the model.
    */
   blame(): string {
-    const before = [...this.recent].reverse().find(r => Date.now() - r.at > 120 && r.near && r.near.gap < 14) ?? undefined;
+    const before = [...this.recent].reverse().find(r => Date.now() - r.at > 120 && r.near && r.near.gap < 8);
     const near = before?.near;
     if (!near) return "";
     const { profile } = this.options, { track } = near;
@@ -329,8 +344,16 @@ export class Pilot {
       return kind.name;
     }
     if (Math.sqrt(track.blob.area / Math.PI) < this.world.player.radius * 0.65) return "";
+    const size = Math.sqrt(track.blob.area) / before!.width, colours = [...track.blob.colours].map(v => Math.round(v * 1000) / 1000);
+    const again = profile.suspects.findIndex(s => alike(s.colours, colours) > 0.7 && s.size / size < 1.6 && size / s.size < 1.6);
+    if (again < 0) {
+      profile.suspects.push({ colours, size });
+      if (profile.suspects.length > 10) profile.suspects.shift();
+      return "something unfamiliar";
+    }
+    profile.suspects.splice(again, 1);
     const learned = learnKind(profile, "what caught me " + (profile.kinds.filter(k => k.source === "experience").length + 1), "threat", track.blob, before!.width, "experience");
-    learned.deaths++;
+    learned.deaths += 2;
     return learned.name;
   }
 

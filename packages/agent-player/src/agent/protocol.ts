@@ -59,7 +59,7 @@ const Screen = z.object({
 
 const noPilot = {
   use: "keep" as const, control: "keys" as const, up: "", down: "", left: "", right: "", aim_at_threats: false, player: { x: 500, y: 500 },
-  things: [], unknown_small: "seek" as const, unknown_large: "avoid" as const, explore: "wander" as const, caution: 5, greed: 5, abilities: [], ignore: []
+  living_by_size: false, things: [], unknown_small: "seek" as const, unknown_large: "avoid" as const, explore: "wander" as const, caution: 5, greed: 5, abilities: [], ignore: []
 };
 /** How the fast local loop should play, taught by the model. */
 const PilotSpec = z.object({
@@ -68,6 +68,7 @@ const PilotSpec = z.object({
   up: text(20), down: text(20), left: text(20), right: text(20),
   aim_at_threats: z.boolean().catch(false),
   player: Point.catch({ x: 500, y: 500 }),
+  living_by_size: z.boolean().catch(false),
   things: list(z.object({ ...rect, name: text(40), role: z.enum(roles).catch("ignore") }), 12),
   unknown_small: z.enum(["seek", "avoid", "ignore"]).catch("seek"),
   unknown_large: z.enum(["avoid", "ignore"]).catch("avoid"),
@@ -147,6 +148,7 @@ export const turnSchema = object({
     control: choice(["keys", "pointer"]),
     up: string, down: string, left: string, right: string,
     aim_at_threats: { type: "boolean" },
+    living_by_size: { type: "boolean" },
     player: point,
     things: { type: "array", maxItems: 12, items: object({ x1: number, y1: number, x2: number, y2: number, name: string, role: choice(roles) }) },
     unknown_small: choice(["seek", "avoid", "ignore"]),

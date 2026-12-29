@@ -2,7 +2,7 @@ import type { Frame } from "../frames.js";
 import type { PilotView } from "./pilot.js";
 
 type Colour = [number, number, number];
-const colours: Record<string, Colour> = { food: [60, 255, 90], threat: [255, 50, 60], obstacle: [255, 165, 0], by_size: [200, 120, 255], ignore: [150, 150, 150] };
+const colours: Record<string, Colour> = { food: [60, 255, 90], threat: [255, 50, 60], enemy: [255, 0, 170], obstacle: [255, 165, 0], by_size: [200, 120, 255], ignore: [150, 150, 150] };
 
 /** A copy of the picture with what the pilot believed drawn on it, for evidence. */
 export function annotate(frame: Frame, view: PilotView): Frame {
@@ -32,6 +32,11 @@ export function annotate(frame: Frame, view: PilotView): Frame {
     const c = colours[thing.role] ?? colours.ignore!;
     ring(thing.x * width, thing.y * height, thing.r * width + 2, c);
     if (thing.target) ring(thing.x * width, thing.y * height, thing.r * width + 5, [255, 255, 0]);
+    // A cross marks what is being aimed at.
+    if (thing.aim) {
+      const x = thing.x * width, y = thing.y * height, r = thing.r * width + 7;
+      line(x - r, y, x + r, y, [255, 255, 255]); line(x, y - r, x, y + r, [255, 255, 255]);
+    }
   }
   const px = view.player.x * width, py = view.player.y * height;
   ring(px, py, view.player.r * width + 3, view.player.seen ? [255, 255, 255] : [255, 0, 255]);

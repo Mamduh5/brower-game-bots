@@ -162,6 +162,20 @@ export function placeOf(hit: Hit, patch: Patch, least = 0.8) {
   return found.score < least ? null : { x: found.x / hit.image.width * 1000, y: found.y / hit.image.height * 1000 };
 }
 
+/**
+ * Where a button is on the current screen. A button's lettering is a few pixels
+ * high, so as with panels the picture is also tried nudged by a pixel or two.
+ */
+export function placeButton(hit: Hit, frame: Frame, patch: Patch, least: number) {
+  const direct = placeOf(hit, patch, least);
+  if (direct) return direct;
+  for (const [dx, dy] of [[2, 1], [0, 1], [0, 2], [1, 1]] as const) {
+    const found = placeOf({ ...hit, image: new View(nudged(frame, dx, dy)).at(hit.scale) }, patch, least);
+    if (found) return found;
+  }
+  return null;
+}
+
 export interface Pick { x: number; y: number; label: string; value: number; known: boolean }
 /**
  * Value every choice on screen from what was learned about it; unknown ones are

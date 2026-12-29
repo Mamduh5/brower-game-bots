@@ -9,20 +9,37 @@ For games where the character moves around freely, waiting for the model is too 
 | Grab | A reduced, uncompressed picture of the page area (640 wide), taken on a second thread while the previous one is judged. Nothing is written to disk. | `grab` in the Windows helper |
 | See | Connected patches that differ from the background around them. Panels that stay put while the world slides are left out. | `pilot/vision.ts` |
 | Follow | Patches are tracked between pictures, with their speed and the player's own movement. | `pilot/world.ts` |
-| Judge | Each tracked thing is food, threat, obstacle, size-dependent or ignored: from what was taught, else from size and look. | `pilot/world.ts` |
-| Steer | 16 directions and "stay" are scored by predicted gain and danger. Keys are held, or the pointer is placed. | `pilot/pilot.ts` |
+| Judge | Each tracked thing is food, enemy, threat, obstacle, size-dependent or ignored: from what was taught, else from size and look, corrected by what play has shown. | `pilot/world.ts` |
+| Steer | 16 directions and "stay" are scored by predicted gain and danger. Keys are held, or the pointer is placed. Where the pointer aims, it follows one creature at a time, leading it slightly. | `pilot/pilot.ts` |
 
 Nothing in this code knows any particular game. What is known about one game is its **profile** (controls, where the player is, the look and meaning of things, caution, abilities, overlay panels, past attempts), saved in that game's record. A lesson the model marks as general is saved in `data/coach/lessons.json` and offered in other games.
 
 - The model sets the profile up (from the menu, together with pressing start) and boxes examples on a screenshot. The bot cuts their colours from its own picture, so a late reply still teaches correctly.
 - Movement orders in a reply that arrives during live play are dropped.
-- When an attempt ends, the bot notes what was closest and treats that look with more care. This needs no model.
 - Plain-language guidance reaches the model, which changes the profile ("the shining dots are decoration", "keep away from every enemy").
 - Independent mode plays from the saved profile and skills with no API call.
 - Upgrade choices offered during play are taken from learned skills without stopping.
 - The loop stops and releases keys when the screen dims, a learned menu or result screen appears, the picture freezes, or input is disarmed (F8, focus loss, window change).
 
 Items under **Learned** on the coach page show what the pilot knows; each can be forgotten.
+
+## Learning from play, without the model
+
+Added 29 December 2026 because competence shown while the AI was helping did not carry into Independent mode. What the model says is kept as a claim; what happens in play confirms, overrides or leaves it untested. All of this is saved in the profile and works with no API call.
+
+| Observed | What is kept | What changes |
+| --- | --- | --- |
+| A kind gets somewhere against the scenery, or only ever jitters in place | `moved` / `still` counts | A threat is shot at only when that individual is seen to move; an enemy the model named is not shot at once its kind has proved to be fixed |
+| The character sits on something, or it reappears after being "taken" | `-` in the kind's recent outcomes | That individual, and after repeated failures the kind, is no longer chased |
+| 45 s spent going after a kind with nothing ever taken | `chased` | The kind is given up until one is taken in passing |
+| Something stays at one place beside the character for much of the time it moves | (this attempt) | It is part of the character (name tag, bar), not a thing |
+| The same unknown look is beside the character at two defeats | `suspects`, then a kind | Kept away from. One death alone proves nothing |
+| An inferred danger is touched repeatedly without harm | `harmless` | No longer avoided |
+| How long attempts last under each way of playing | `stances[].results` | Each is tried twice, then the longest-lasting is used, with every fourth attempt for the least tried |
+
+The model's momentary tactics (seek or avoid small things, caution, greed, heading) are now one candidate stance among others; before, the last reply overwrote them permanently. Aiming, abilities, overlay panels and confirmed controls are no longer dropped by a later reply that omits them. "Enemy" (attack) and "threat" (only avoid) are separate roles.
+
+At the end of a run the chat states what play newly showed, and the **Learned** list on the coach page shows it under "from playing".
 
 ## Knowing whether it works
 
@@ -62,7 +79,28 @@ No API calls. Real Windows input and capture, in a dedicated Chrome window with 
 - Eclipse (90 s): lives of 13, 21, 23 and over 25 s; upgrades were picked during play. It moves and keeps away from enemies but does not aim. Survival is no better than before.
 - Kosana (harness, Independent): two stages cleared with the old colour rules. On the later stages of the reported run, where one rule matched the floor (5 of 31 saved pictures), that rule is now ignored. These rules are still crude and much of the movement can look aimless.
 
+## Learning from play, measured (29 December 2026)
+
+No API calls. Each run started from a copy of the records saved by real Adaptive play. "Old" is the previous commit. Headless browser at 1280x646; the games are shared online worlds whose difficulty drifts, so old and new were alternated.
+
+| | Old | New |
+| --- | --- | --- |
+| Leaving a menu to steering | 5 to 11 s (a search over window sizes) | 1.1 to 1.8 s |
+| Eclipse, survival per life, two 8-minute sessions each, alternated | mean 27 s over 30 lives (old given the button fix) | mean 28 s over 31 lives: no difference |
+| Pen Pa, survival per finished life (old 3 and new 5 sessions of 5 minutes) | median 16 s, mean 22 s, 33 lives | median 24 s, mean 27 s, 41 lives |
+| Pen Pa, growth per finished life | 2.3 cm | 2.8 cm |
+
+- Old Eclipse code stopped twice within four minutes on a result screen whose button had moved. The new code did not stop.
+- Both old and new grew in every Pen Pa session here, though an earlier baseline session grew in none. The growth difference is small and the samples are noisy.
+- One native Windows session of Eclipse (3 minutes): lives of 34, 80 and 46 s with 4, 18 and 16 monsters killed. The server had just restarted (wave 3 against about 200 before), so this is not comparable with earlier runs.
+- Kosana, Independent: 3 stages cleared, 2 lost, in 4 minutes.
+- Intermediate versions did worse on Eclipse (median 18 to 20 s) by treating moving enemies as food once one pickup was marked size-dependent. Size rules are now not inferred in games where the pointer aims.
+
 ## Limits
+
+- Judging whether something moves is noisy in busy scenes, and things are told apart by colour, so fixtures such as portals are still sometimes recorded as moving.
+- "Taken" counts things that vanished on contact. A bubble that pops looks the same as food.
+- How long lives last is a weak signal: a few attempts cannot separate two ways of playing with confidence.
 
 - Perception needs things to stand out from a fairly smooth background. Busy, textured or 3D scenes are untested.
 - The player must stay at a fixed place on screen (a camera that follows it).

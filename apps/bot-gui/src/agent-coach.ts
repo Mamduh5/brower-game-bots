@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
-  addMessage, addNote, agentModes, BrainError, GameAgent, goalFor, Reply, replyInstructions, replySchema, samePage,
+  addMessage, addNote, agentModes, BrainError, conclusions, GameAgent, goalFor, Reply, replyInstructions, replySchema, samePage,
   type AgentMode, type AgentPhase, type Brain, type Line
 } from "@game-bots/agent-player";
 import type { DesktopSession, DesktopWindow } from "@game-bots/environment-sdk";
@@ -77,7 +77,9 @@ export class AgentCoach {
       ...knowledge.cards.map((card, i) => ({ id: "card-" + i, source: "choice", status: `value ${card.value}/10`, detail: card.label })),
       ...(knowledge.reflex ? [{ id: "reflex", source: "learned", status: "reflex", detail: knowledge.reflex.description }] : []),
       ...(knowledge.pilot?.kinds ?? []).map((k, i) => ({ id: "kind-" + i, source: k.source === "experience" ? "from experience" : "learned",
-        status: k.role === "by_size" ? "food or threat by size" : k.role, detail: `${k.name}: taken ${k.eaten} times, near at ${k.deaths} defeats` })),
+        status: k.role === "by_size" ? "food or threat by size" : k.role === "enemy" ? "attack" : k.role,
+        detail: `${k.name}: taken ${k.eaten} times, near at ${k.deaths} defeats, seen moving ${k.moved} and still ${k.still}` })),
+      ...(knowledge.pilot ? conclusions(knowledge.pilot) : []).map((text, i) => ({ id: "shown-" + i, source: "from playing", status: "found out", detail: text })),
       ...this.lessons.list().map((text, i) => ({ id: "lesson-" + i, source: "all games", status: "lesson", detail: text }))
     ];
     return {
